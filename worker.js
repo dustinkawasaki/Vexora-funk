@@ -153,7 +153,101 @@ function botRoleLevel(role){return({teammitglied:1,moderator:2,admin:3})[role]||
 function botRoleAtLeast(user,minimum){const levels={teammitglied:1,moderator:2,admin:3};return botRoleLevel(user?.bot_role)>=(levels[minimum]||99)}
 function isProgrammingRequest(question){return /\b(programmier\\w*|programmierung|coding|code\b|javascript|typescript|python|html|css|sql|api\b|worker\.js|cloudflare|supabase|github|discord\.js|script\b|debug(?:gen|ging)?|syntax|funktion schreiben|bot bauen|webseite erstellen)\b/i.test(String(question||""))}
 function extractPreferredName(question){const m=String(question||"").match(/(?:ich heiße|ich heisse|mein name ist|nenn mich|du kannst mich nennen)\s+([\p{L}][\p{L}\p{M}'’\-]{0,30})/iu);if(!m)return null;const name=m[1].trim();if(/^(chef|boss|admin|administrator|moderator|developer|entwickler|system|bot)$/i.test(name))return null;return name.slice(0,32)}
-async function processAiQuestion(i,env,ctx,uid,question,me){question=String(question||"").trim();if(!uid||!question)return reply("Bitte gib eine Frage ein.");if(me?.global_banned)return reply("Du bist global für VEXORA Bot gesperrt.");const developer=dev(uid,env),canProgram=developer||botRoleAtLeast(me,"moderator");if(isProgrammingRequest(question)&&!canProgram)return reply("🔒 Programmieren mit der VEXORA-KI ist dem globalen Bot-Rang **Moderator** oder **Admin** und dem Developer vorbehalten.");const chosenName=extractPreferredName(question);if(chosenName)me=await db(env,uid,{preferred_name:chosenName});const preferredName=me?.preferred_name||null;if(!env.AI||typeof env.AI.run!=="function")return reply("Die VEXORA-KI ist derzeit nicht verfügbar.\n\n-# VEXORA Bot Limits: nicht verfügbar");let used=null,limit=25;if(!developer){const usage=await economyRpc(env,"vexora_consume_ai_question",{p_user_id:uid,p_usage_date:aiUsageDate()});const quota=Array.isArray(usage)?usage[0]:usage;used=Number(quota?.used)||25;limit=Number(quota?.daily_limit)||25;if(!quota?.allowed)return reply(staticAiFallback(question,used,limit));}if(!ctx||typeof ctx.waitUntil!=="function")return reply("Die KI-Anfrage konnte gerade nicht gestartet werden."+aiLimitFooter(used,limit,developer));ctx.waitUntil(sendAiAnswer(i,env,question,used,limit,developer,preferredName));return{type:5}}
+
+function normalizeStaffName(value){return String(value||"").normalize("NFKC").trim().replace(/\s+/g," ").toLocaleLowerCase("de-DE")}
+function extractManualJob(question){
+ const q=String(question||"").toLocaleLowerCase("de-DE");
+ if(/\b(polizei|polizist|polizistin|polizeibeamter|polizeibeamtin)\b/.test(q))return "police";
+ if(/\b(feuerwehr|feuerwehrmann|feuerwehrfrau|brandmeister)\b/.test(q))return "fire";
+ if(/\b(rettungsdienst|rettungssanitäter|rettungssanitäterin|sanitäter|sanitäterin|notarzt|ems)\b/.test(q))return "ems";
+ if(/\b(lkw[- ]?fahrer|trucker|kraftfahrer|berufskraftfahrer)\b/.test(q))return "trucker";
+ if(/\b(militär|militaer|bundeswehr|soldat|soldatin|sek)\b/.test(q))return "military";
+ return null;
+}
+function extractManualStaffName(question,mode){
+ let q=String(question||"").trim(),m=null;
+ if(mode==="on"){
+  m=q.match(/(?:person\s+)?(.+?)\s+(?:ist|is)\s+(?:jetzt\s+)?im\s+dienst\b/i);
+  if(!m)m=q.match(/(?:setze|stelle)\s+(.+?)\s+(?:auf|als)\s+(?:im\s+dienst|dienstbereit)\b/i);
+ }else{
+  m=q.match(/(?:person\s+)?(.+?)\s+(?:ist|is)\s+(?:jetzt\s+)?(?:nicht\s+mehr\s+im\s+dienst|außer\s+dienst|ausser\s+dienst)\b/i);
+  if(!m)m=q.match(/(?:stemple|melde)\s+(.+?)\s+(?:aus|außer\s+dienst|ausser\s+dienst)\b/i);
+ }
+ if(!m)return null;
+ let name=m[1].replace(/^(?:die\s+)?person\s+/i,"").replace(/^(?:bitte\s+)?/i,"").replace(/\s+(?:mit\s+dem\s+beruf|beruf)\s*[:=].*$/i,"").trim().replace(/[,.!?]+$/,"");
+ if(name.length<2||name.length>80||/\b(dienstnummer|dienstnummern|beruf|polizei|feuerwehr|rettungsdienst|sanitäter|notarzt|lkw|trucker|militär|militaer|bundeswehr|sek)\b/i.test(name))return null;
+ return name;
+}
+async function manualStaffRows(env,gid,query=""){
+ const u=new URL("/rest/v1/vexora_job_service_numbers",env.SUPABASE_URL);
+ u.searchParams.set("guild_id","eq."+gid);u.searchParams.set("user_id","is.null");
+ u.searchParams.set("select","id,job,service_number,manual_name,manual_on_duty,revoked_at,issued_at");
+ if(query)u.searchParams.set("or",query);
+ u.searchParams.set("order","issued_at.desc");u.searchParams.set("limit","500");
+ const r=await fetch(u,{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}});
+ if(!r.ok)throw Error("Manuelle Dienstnummern konnten nicht geladen werden");
+ return await r.json();
+}
+async function manualStaffPatch(env,id,patch){
+ const u=new URL("/rest/v1/vexora_job_service_numbers",env.SUPABASE_URL);u.searchParams.set("id","eq."+id);
+ const r=await fetch(u,{method:"PATCH",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify(patch)});
+ if(!r.ok)throw Error("Die manuelle Personalakte konnte nicht aktualisiert werden");
+ return (await r.json())[0]||null;
+}
+async function handleManualAiCommand(i,env,uid,question){
+ if(!i.guild_id)return reply("Die manuelle Personalverwaltung funktioniert nur innerhalb deines Discord-Servers.");
+ const settings=await guildSettings(env,i.guild_id);
+ let perms=0n;try{perms=BigInt(i.member?.permissions||"0")}catch{}
+ const owner=await isGuildOwner(env,i.guild_id,uid);
+ const admin=(perms&8n)!==0n;
+ const dispatcher=await hasGuildRole(env,i.guild_id,uid,settings.dispatcherRole,i.member);
+ if(!owner&&!admin&&!dispatcher)return reply("🔒 Nur die Server-Administration oder die eingerichtete Leitstellen-Rolle darf manuelle Dienstnummern und Dienststatus verwalten.");
+ const q=String(question||"").trim(),lower=q.toLocaleLowerCase("de-DE");
+ const job=extractManualJob(q);
+ const createIntent=/(?:erstell|generier|mach|vergib|reservier).{0,55}(?:zufäll|zufaell|random|neue?).{0,35}dienstnummer|(?:zufäll|zufaell|random).{0,35}dienstnummer|dienstnummer.{0,45}(?:erstell|generier|reservier)/i.test(q);
+ if(createIntent){
+  if(!job)return reply("Für welchen Beruf soll die Nummer sein? Nenne bitte Polizei, Feuerwehr, Rettungsdienst, LKW-Fahrer oder Militär.");
+  const prefixes={police:"POL",fire:"FW",ems:"RD",trucker:"LKW",military:"MIL"};
+  for(let attempt=0;attempt<80;attempt++){
+   const number=prefixes[job]+"-"+String(1000+Math.floor(Math.random()*9000));
+   const u=new URL("/rest/v1/vexora_job_service_numbers",env.SUPABASE_URL);
+   const r=await fetch(u,{method:"POST",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({guild_id:i.guild_id,user_id:null,job,service_number:number,manual_name:null,manual_on_duty:false})});
+   if(r.ok){await refreshPersonnelBoard(env,i.guild_id,settings);return reply("✅ Eine neue Dienstnummer wurde dauerhaft reserviert: **"+number+"** ("+jobLabels[job]+").\\nSie ist jetzt vorgemerkt und wird nicht automatisch bei /einstellen vergeben. Nenne mir später den Namen der Person und ihren Dienststatus, zum Beispiel: „Max Mustermann ist jetzt im Dienst, Beruf Polizei.“")}
+   if(r.status!==409){const detail=(await r.text()).slice(0,200);throw Error("Dienstnummer konnte nicht gespeichert werden ("+r.status+"): "+detail)}
+  }
+  return reply("Ich konnte gerade keine freie Dienstnummer reservieren. Bitte versuche es erneut.");
+ }
+ const mode=/(?:nicht\s+mehr\s+im\s+dienst|außer\s+dienst|ausser\s+dienst|stemple.{0,30}aus)/i.test(q)?"off":/(?:im\s+dienst|dienstbereit|stemple.{0,30}ein)/i.test(q)?"on":null;
+ if(mode){
+  const name=extractManualStaffName(q,mode);
+  if(!name)return reply("Ich konnte den Personennamen nicht eindeutig erkennen. Schreibe zum Beispiel: „Max Mustermann ist jetzt im Dienst, Beruf Polizei.“");
+  const rows=await manualStaffRows(env,i.guild_id);
+  let matches=rows.filter(x=>x.manual_name&&normalizeStaffName(x.manual_name)===normalizeStaffName(name));
+  if(job)matches=matches.filter(x=>x.job===job);
+  if(matches.length>1)return reply("Ich habe mehrere Personen mit diesem Namen gefunden. Bitte nenne zusätzlich den Beruf oder die Dienstnummer: "+matches.map(x=>x.service_number+" ("+jobLabels[x.job]+")").join(", "));
+  if(matches.length===1){
+   const row=matches[0];
+   if(Boolean(row.manual_on_duty)===(mode==="on"))return reply(name+" ist bereits "+(mode==="on"?"im Dienst":"außer Dienst")+". Dienstnummer: **"+row.service_number+"**.");
+   await manualStaffPatch(env,row.id,{manual_on_duty:mode==="on"});
+   await refreshPersonnelBoard(env,i.guild_id,settings);
+   return reply("✅ "+name+" wurde als **"+(mode==="on"?"Im Dienst":"Außer Dienst")+"** eingetragen. Beruf: "+jobLabels[row.job]+". Dienstnummer: **"+row.service_number+"**. Die Leitstellenübersicht wurde aktualisiert.");
+  }
+  if(mode==="off")return reply("Ich finde keine manuell verwaltete Person namens **"+name+"**. Es wurde nichts geändert.");
+  if(!job)return reply("Welchen Beruf hat "+name+"? Bitte nenne Polizei, Feuerwehr, Rettungsdienst, LKW-Fahrer oder Militär.");
+  let reserved=rows.filter(x=>x.job===job&&!x.manual_name&&!x.revoked_at);
+  const numberMatch=q.match(/\b(?:POL|FW|RD|LKW|MIL)-\d{4}\b/i);
+  if(numberMatch)reserved=reserved.filter(x=>x.service_number.toUpperCase()===numberMatch[0].toUpperCase());
+  if(reserved.length===0)return reply("Für "+jobLabels[job]+" ist gerade keine unzugeordnete Dienstnummer reserviert. Bitte lass zuerst eine Nummer erstellen, zum Beispiel: „Erstelle eine zufällige Dienstnummer für Polizei.“");
+  if(reserved.length>1)return reply("Für "+jobLabels[job]+" gibt es mehrere freie Nummern. Nenne bitte die gewünschte Nummer: "+reserved.slice(0,15).map(x=>x.service_number).join(", "));
+  const row=reserved[0];
+  await manualStaffPatch(env,row.id,{manual_name:name,manual_on_duty:true});
+  await refreshPersonnelBoard(env,i.guild_id,settings);
+  return reply("✅ **"+name+"** wurde als "+jobLabels[job]+" im Dienst eingetragen. Die reservierte Dienstnummer **"+row.service_number+"** wurde dieser Person fest zugeordnet. Die Leitstellenübersicht ist aktualisiert.");
+ }
+ return null;
+}
+
+async function processAiQuestion(i,env,ctx,uid,question,me){question=String(question||"").trim();if(!uid||!question)return reply("Bitte gib eine Frage ein.");if(me?.global_banned)return reply("Du bist global für VEXORA Bot gesperrt.");const manual=await handleManualAiCommand(i,env,uid,question);if(manual)return manual;const developer=dev(uid,env),canProgram=developer||botRoleAtLeast(me,"moderator");if(isProgrammingRequest(question)&&!canProgram)return reply("🔒 Programmieren mit der VEXORA-KI ist dem globalen Bot-Rang **Moderator** oder **Admin** und dem Developer vorbehalten.");const chosenName=extractPreferredName(question);if(chosenName)me=await db(env,uid,{preferred_name:chosenName});const preferredName=me?.preferred_name||null;if(!env.AI||typeof env.AI.run!=="function")return reply("Die VEXORA-KI ist derzeit nicht verfügbar.\n\n-# VEXORA Bot Limits: nicht verfügbar");let used=null,limit=25;if(!developer){const usage=await economyRpc(env,"vexora_consume_ai_question",{p_user_id:uid,p_usage_date:aiUsageDate()});const quota=Array.isArray(usage)?usage[0]:usage;used=Number(quota?.used)||25;limit=Number(quota?.daily_limit)||25;if(!quota?.allowed)return reply(staticAiFallback(question,used,limit));}if(!ctx||typeof ctx.waitUntil!=="function")return reply("Die KI-Anfrage konnte gerade nicht gestartet werden."+aiLimitFooter(used,limit,developer));ctx.waitUntil(sendAiAnswer(i,env,question,used,limit,developer,preferredName));return{type:5}}
 function aiUsageDate(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
 function diagnosticError(e,env){let message=String(e?.message||e||"Unbekannter Fehler");for(const key of ["DISCORD_BOT_TOKEN","DISCORD_CLIENT_SECRET","SUPABASE_SERVICE_ROLE_KEY","DASHBOARD_SESSION_SECRET","SETUP_SECRET"]){if(env?.[key])message=message.split(env[key]).join("[GEHEIMNIS AUSGEBLENDET]")}return message.replace(/Bearer\s+\S+/gi,"Bearer [AUSGEBLENDET]").slice(0,900)}
 function aiLimitFooter(used,limit,developer=false){return developer?"\n\n-# VEXORA Bot Limits: Entwicklerzugang (unbegrenzt)":"\n\n-# VEXORA Bot Limits: "+Math.min(Number(used)||0,Number(limit)||25)+" von "+(Number(limit)||25)+" heute";}
@@ -200,15 +294,17 @@ async function refreshPersonnelBoard(env,gid,settingsArg){
     shiftsUrl.searchParams.set("guild_id","eq."+gid);
     shiftsUrl.searchParams.set("ended_at","is.null");
     shiftsUrl.searchParams.set("select","user_id");
-    const [profilesResponse,shiftsResponse]=await Promise.all([fetch(profilesUrl,{headers}),fetch(shiftsUrl,{headers})]);
-    if(!profilesResponse.ok||!shiftsResponse.ok)throw Error("Personalübersicht konnte nicht aus der Datenbank geladen werden");
-    const profiles=await profilesResponse.json(),shifts=await shiftsResponse.json(),onDuty=new Set(shifts.map(x=>x.user_id));
+    const manualUrl=new URL("/rest/v1/vexora_job_service_numbers",env.SUPABASE_URL);manualUrl.searchParams.set("guild_id","eq."+gid);manualUrl.searchParams.set("user_id","is.null");manualUrl.searchParams.set("manual_name","not.is.null");manualUrl.searchParams.set("revoked_at","is.null");manualUrl.searchParams.set("select","job,service_number,manual_name,manual_on_duty");
+    const [profilesResponse,shiftsResponse,manualResponse]=await Promise.all([fetch(profilesUrl,{headers}),fetch(shiftsUrl,{headers}),fetch(manualUrl,{headers})]);
+    if(!profilesResponse.ok||!shiftsResponse.ok||!manualResponse.ok)throw Error("Personalübersicht konnte nicht aus der Datenbank geladen werden");
+    const profiles=await profilesResponse.json(),shifts=await shiftsResponse.json(),manualStaff=await manualResponse.json(),onDuty=new Set(shifts.map(x=>x.user_id));
     const policeStatuses=settings.policeStatuses||{};
     const lines=profiles.map(p=>{
       const status=onDuty.has(p.user_id)?"🟢 **Im Dienst**":"⚪ **Außer Dienst**";
       const radio=p.job==="police"&&onDuty.has(p.user_id)&&policeStatuses[p.user_id]?"\nFunkstatus: **"+policeStatuses[p.user_id]+" – "+(radioStatusLabels[policeStatuses[p.user_id]]||"Unbekannt")+"**":"";
       return "**"+(jobLabels[p.job]||p.job)+"** · "+globalXpRank(p.total_xp)+" · <@"+p.user_id+">\nPosition: **"+(careerLabels[p.career_path]||p.career_path||"Nicht festgelegt")+"** · "+(Number(p.total_xp)||0)+" XP\nDienstnummer: `"+(p.service_number||"Nicht vergeben")+"` · "+status+radio;
     });
+    for(const p of manualStaff){lines.push("**"+(jobLabels[p.job]||p.job)+"** · Manuell verwaltet · "+p.manual_name+"\nDienstnummer: `"+p.service_number+"` · "+(p.manual_on_duty?"🟢 **Im Dienst**":"⚪ **Außer Dienst**"));}
     const description=lines.length?lines.slice(0,35).join("\n\n"):"Aktuell sind keine aktiven Mitarbeiter eingetragen.";
     const overflow=lines.length>35?"\n\n… und "+(lines.length-35)+" weitere Mitarbeiter.":"";
     const embed={title:"VEXORA · Leitstellenübersicht",description:description+overflow,color:3447003,footer:{text:"Automatisch aktualisiert bei Personal- und Dienständerungen"},timestamp:new Date().toISOString()};

@@ -92,7 +92,7 @@ async function autoSetupJobs(env,gid,uid,settings){
     const name=autoNormalize(category.name);
     if(blocked.some(word=>name.includes(word)))continue;
     const family=autoFamily(name);
-    if(family){await grant(category,baseRoleIds[family]);configuredChannels++}
+    if(family){await grant(category,baseRoleIds[family]);const categoryPath=autoCareerPath(name,family);if(categoryPath&&careerRoleIds[categoryPath]&&careerRoleIds[categoryPath]!==baseRoleIds[family])await grant(category,careerRoleIds[categoryPath]);configuredChannels++}
   }
   for(const channel of channels.filter(c=>c.type===0||c.type===2)){
     const category=categoryById.get(channel.parent_id),categoryName=category?autoNormalize(category.name):"";

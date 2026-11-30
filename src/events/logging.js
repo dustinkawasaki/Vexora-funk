@@ -1,4 +1,4 @@
-import { Events, EmbedBuilder } from "discord.js";
+import { Events, AuditLogEvent, EmbedBuilder } from "discord.js";
 import { getGuildEnv, getGuildSettings } from "../config/guildConfig.js";
 
 async function sendDmAlert(client, guild, eventKey, title, details) {
@@ -48,7 +48,9 @@ export function attachLogging(client) {
       if (channel?.isTextBased()) await channel.send({ content: `<@${member.id}> hat den Server verlassen.`, allowedMentions: { parse: [] } }).catch(() => null);
     }
     await sendLog(member.guild, "Mitglied hat verlassen", `${member.user?.tag ?? "Unbekannt"} · ID: ${member.id}`, 0xf59e0b);
-    await sendDmAlert(client, member.guild, "memberLeave", "Mitglied hat den Server verlassen oder wurde entfernt", `Mitglied-ID: ${member.id}`);
+    const kickLogs = await member.guild.fetchAuditLogs({ type: AuditLogEvent.MemberKick, limit: 3 }).catch(() => null);
+    const wasKicked = kickLogs?.entries.some(entry => entry.target?.id === member.id && Date.now() - entry.createdTimestamp < 10_000) === true;
+    if (!wasKicked) await sendDmAlert(client, member.guild, "memberLeave", "Mitglied hat den Server verlassen", `Mitglied-ID: ${member.id}`);
   });
 
   client.on(Events.MessageDelete, async message => {
@@ -65,35 +67,28 @@ export function attachLogging(client) {
 
   client.on(Events.GuildBanAdd, async ban => {
     await sendLog(ban.guild, "Mitglied gebannt", `${ban.user.tag} · ID: ${ban.user.id}\nGrund: ${ban.reason ?? "Nicht angegeben"}`, 0xdc2626);
-    await sendDmAlert(client, ban.guild, "memberBan", "Mitglied gebannt", `${ban.user.tag} · ID: ${ban.user.id}`);
   });
 
   client.on(Events.GuildRoleCreate, async role => {
     await sendLog(role.guild, "Rolle erstellt", `Rolle: ${role.name} · ID: ${role.id}`);
-    await sendDmAlert(client, role.guild, "roleCreate", "Rolle erstellt", `Rolle: ${role.name} · ID: ${role.id}`);
   });
   client.on(Events.GuildRoleUpdate, async (before, after) => {
     await sendLog(after.guild, "Rolle geändert", `Rolle: ${after.name} · ID: ${after.id}`);
-    await sendDmAlert(client, after.guild, "roleUpdate", "Rolle oder Rollenrechte geändert", `Rolle: ${after.name} · ID: ${after.id}`);
   });
   client.on(Events.GuildRoleDelete, async role => {
     await sendLog(role.guild, "Rolle gelöscht", `Rolle: ${role.name} · ID: ${role.id}`, 0xef4444);
-    await sendDmAlert(client, role.guild, "roleDelete", "Rolle gelöscht", `Rolle: ${role.name} · ID: ${role.id}`);
   });
 
   client.on(Events.ChannelCreate, async channel => {
     if (!channel.guild) return;
     await sendLog(channel.guild, "Kanal erstellt", `Kanal: ${channel.name} · ID: ${channel.id}`);
-    await sendDmAlert(client, channel.guild, "channelCreate", "Kanal erstellt", `Kanal: #${channel.name} · ID: ${channel.id}`);
   });
   client.on(Events.ChannelUpdate, async (before, after) => {
     if (!after.guild) return;
     await sendLog(after.guild, "Kanal geändert", `Kanal: ${after.name} · ID: ${after.id}`);
-    await sendDmAlert(client, after.guild, "channelUpdate", "Kanal oder Berechtigungen geändert", `Kanal: #${after.name} · ID: ${after.id}`);
   });
   client.on(Events.ChannelDelete, async channel => {
     if (!channel.guild) return;
     await sendLog(channel.guild, "Kanal gelöscht", `Kanal: ${channel.name} · ID: ${channel.id}`, 0xef4444);
-    await sendDmAlert(client, channel.guild, "channelDelete", "Kanal gelöscht", `Kanal: #${channel.name} · ID: ${channel.id}`);
   });
 }

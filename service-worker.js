@@ -1,4 +1,4 @@
-const CACHE = "vexora-pwa-v13";
+const CACHE = "vexora-pwa-v14";
 const CORE = [
   "./",
   "./index.html",
@@ -71,12 +71,38 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith("/version.json")) {
-    event.respondWith(fetch(request, { cache: "no-store" }));
-    return;
-  }
+
+  const criticalFile =
+    url.pathname.endsWith("/version.json") ||
+    url.pathname.endsWith("/update.js") ||
+    url.pathname.endsWith("/dashboard.html") ||
+    url.pathname.endsWith("/index.html");
+
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
+
+    // Critical update files are always checked on the server first.
+    // The cache is only an offline fallback.
+    if (criticalFile || request.mode === "navigate") {
+      try {
+        const response = await fetch(request, { cache: "no-store" });
+        if (response && response.ok) {
+          await cache.put(request, response.clone());
+          return response;
+        }
+      } catch (_) {}
+      const cached = await cache.match(request, { ignoreSearch: true });
+      if (cached) return cached;
+      if (request.mode === "navigate") {
+        const fallback = await cache.match("./index.html");
+        if (fallback) return fallback;
+      }
+      return new Response("Offline – Datei nicht im Cache vorhanden.", {
+        status: 503,
+        headers: { "Content-Type": "text/plain; charset=utf-8" }
+      });
+    }
+
     const cached = await cache.match(request, { ignoreSearch: true });
     if (cached) return cached;
     try {
@@ -84,10 +110,6 @@ self.addEventListener("fetch", event => {
       if (response && response.ok) await cache.put(request, response.clone());
       return response;
     } catch (error) {
-      if (request.mode === "navigate") {
-        const fallback = await cache.match("./index.html");
-        if (fallback) return fallback;
-      }
       throw error;
     }
   })());

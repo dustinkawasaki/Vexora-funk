@@ -103,7 +103,7 @@ async function makeTicket(interaction, values) {
   const staffMessage = await staffChannel.send({ embeds: [caseEmbed(row)], components: staffCardButtons(row), allowedMentions: { parse: [] } });
   const saved = await updateCase(row.id, {}, { staff_channel_id: staffChannel.id, staff_message_id: staffMessage.id });
   if (saved[0]) await refreshStaffCard(interaction.client, saved[0]);
-  await ephemeral(interaction, "Dein Supportfall wurde erstellt: <#" + category.id + ">. Zusätzlich habe ich dir eine Bestätigung per DM gesendet.").catch(()=>null);
+  await interaction.editReply({ content: "Dein Supportfall wurde erstellt: <#" + category.id + ">." }).catch(()=>null);
   await interaction.user.send("Dein VEXORA-Supportfall #" + row.case_number + " wurde erstellt. Hier geht es zum Ticket: " + category.toString()).catch(()=>null);
 }
 async function claimCase(interaction, id) {

@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "1.0.3";
+  const APP_VERSION = document.querySelector('meta[name="vexora-version"]')?.content || "0.0.0";
   const VERSION_URL = "./version.json";
   let registration = null;
   let reloading = false;

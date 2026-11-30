@@ -7,7 +7,8 @@ const factionChoices = [
   { name: "Feuerwehr", value: "fire" },
   { name: "LKW-Fahrer", value: "trucker" },
 ];
-const commands = [\n  new SlashCommandBuilder().setName("vexora").setDescription("VEXORA-Funktionen.").addSubcommand(sub => sub.setName("support").setDescription("Erstellt eine private Supportanfrage mit Formular.")),
+const commands = [
+  new SlashCommandBuilder().setName("vexora").setDescription("VEXORA-Funktionen.").addSubcommand(sub => sub.setName("support").setDescription("Erstellt eine private Supportanfrage mit Formular.")),
   new SlashCommandBuilder().setName("vexora-status").setDescription("Zeigt den Status von VEXORA Bot."),
   new SlashCommandBuilder().setName("job").setDescription("Zeigt deinen von der Leitstelle zugewiesenen Beruf und Dienststatus."),
   new SlashCommandBuilder().setName("einstempeln").setDescription("Beginnt deine Roleplay-Dienstzeit."),

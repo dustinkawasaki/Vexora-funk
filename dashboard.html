@@ -316,7 +316,9 @@ document.getElementById("policyModal").addEventListener("click",e=>{if(e.target.
 document.getElementById("acceptConsent").addEventListener("click",event=>{event.preventDefault();event.stopPropagation();acceptDashboardConsent();},{capture:true});
 document.getElementById("declineConsent").addEventListener("click",declineDashboardConsent);
 lockDashboard();
-document.getElementById("ownerSearchBtn").addEventListener("click",ownerSearchMembers);\ndocument.getElementById("ownerGuildSelect").addEventListener("change",loadOwnerSupportConfig);\ndocument.getElementById("ownerSupportSave").addEventListener("click",saveOwnerSupportConfig);
+document.getElementById("ownerSearchBtn").addEventListener("click",ownerSearchMembers);
+document.getElementById("ownerGuildSelect").addEventListener("change",loadOwnerSupportConfig);
+document.getElementById("ownerSupportSave").addEventListener("click",saveOwnerSupportConfig);
 document.getElementById("ownerMemberSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ownerSearchMembers();}});
 document.getElementById("ownerApplyBtn").addEventListener("click",ownerApplyRole);
 

@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "1.0.1";
+  const APP_VERSION = "1.0.3";
   const VERSION_URL = "./version.json";
   let registration = null;
   let reloading = false;
@@ -36,29 +36,39 @@
       button.textContent = "Aktualisiere …";
       try {
         if ("serviceWorker" in navigator) {
-          if (!registration) registration = await navigator.serviceWorker.getRegistration();
+          registration = registration || await navigator.serviceWorker.getRegistration();
           if (registration) {
             await registration.update();
-            if (registration.waiting) {
-              registration.waiting.postMessage({ type: "SKIP_WAITING" });
-              return;
-            }
-            const installing = registration.installing;
-            if (installing) {
-              await new Promise(resolve => {
-                const done = () => {
-                  if (installing.state === "installed" || installing.state === "redundant") {
-                    installing.removeEventListener("statechange", done);
+            let worker = registration.waiting || registration.installing;
+            if (worker && worker.state !== "installed" && worker.state !== "activated") {
+              await new Promise((resolve, reject) => {
+                const timer = window.setTimeout(() => reject(new Error("Update dauert zu lange")), 20000);
+                const onState = () => {
+                  if (worker.state === "installed" || worker.state === "activated") {
+                    window.clearTimeout(timer);
+                    worker.removeEventListener("statechange", onState);
                     resolve();
+                  } else if (worker.state === "redundant") {
+                    window.clearTimeout(timer);
+                    worker.removeEventListener("statechange", onState);
+                    reject(new Error("Update konnte nicht installiert werden"));
                   }
                 };
-                installing.addEventListener("statechange", done);
-                done();
+                worker.addEventListener("statechange", onState);
+                onState();
               });
             }
-            if (registration.waiting) {
-              registration.waiting.postMessage({ type: "SKIP_WAITING" });
-              return;
+            worker = registration.waiting || worker;
+            if (worker && worker.state !== "activated") {
+              const changed = new Promise(resolve => {
+                const timer = window.setTimeout(resolve, 12000);
+                navigator.serviceWorker.addEventListener("controllerchange", () => {
+                  window.clearTimeout(timer);
+                  resolve();
+                }, { once: true });
+              });
+              worker.postMessage({ type: "SKIP_WAITING" });
+              await changed;
             }
           }
         }
@@ -68,6 +78,10 @@
       } catch (error) {
         button.disabled = false;
         button.textContent = "Erneut versuchen";
+        const detail = document.createElement("small");
+        detail.textContent = "Update fehlgeschlagen. Bitte Internetverbindung prüfen und erneut versuchen.";
+        detail.style.cssText = "display:block;flex-basis:100%;color:#ffe0a6";
+        if (!banner.contains(detail)) banner.append(detail);
       }
     });
     banner.append(info, button);

@@ -5,6 +5,10 @@ Discord-Bot und Dashboard für VEXORA.
 ## Funktionen
 
 - Slash-Befehle: `/vexora-status`, `/vexora-hilfe`, `/warn`, `/kick`, `/ban`, `/clear`
+- KI-Direktnachrichten: VEXORA antwortet auf normale Textnachrichten direkt im privaten Chat, ohne Slash-Befehl oder Präfix.
+- Serverbeitritt: Bei neu hinzugefügten Servern erhalten konfigurierte VEXORA-Developer Servername, ID, Besitzer und Mitgliederzahl per DM; die Bot-Aktivität zeigt die aktuelle Serveranzahl.
+- Globale Bot-Rollen: Änderungen an Teammitglied-, Moderator- und Admin-Rollen werden ausschließlich an konfigurierte VEXORA-Developer gemeldet.
+- Updates: Serverbesitzer erhalten bei jeder neuen Dashboard-Version eine DM mit Versionshinweisen.
 - Globale Moderation: `/bot warn` speichert eine Verwarnung anhand der Discord-ID serverübergreifend
 - Personalverwaltung: `/promote`, `/demote`, `/einstellen`, `/feuern`
 - Fraktionen: Polizei, Rettungsdienst und Feuerwehr über Discord-Rollen
@@ -45,7 +49,9 @@ Diese Variablen müssen im privaten Host-Dashboard gesetzt werden:
 - `DISCORD_TOKEN` – Bot-Token
 - `DISCORD_CLIENT_ID` – Discord Application ID
 - `DISCORD_GUILD_ID` – optionaler Fallback, falls beim Start keine Server gefunden werden
-- `VEXORA_DEVELOPER_IDS` – freigegebene Discord-User-ID(s) des Developers, kommagetrennt
+- `VEXORA_DEVELOPER_IDS` – freigegebene Discord-User-ID(s) des Developers, kommagetrennt; diese IDs erhalten Serverbeitritts- und globale Bot-Rollenmeldungen
+- `VEXORA_AI_BRIDGE_URL` – Basis-URL des bereitgestellten Cloudflare Workers, z. B. die Workers-URL aus dem Cloudflare-Dashboard
+- `VEXORA_AI_BRIDGE_SECRET` – gemeinsames Geheimnis für die KI-DM-Verbindung; denselben Wert zusätzlich als Worker-Secret `VEXORA_AI_BRIDGE_SECRET` setzen
 - `VEXORA_BOT_MODERATOR_IDS` – Discord-User-IDs der globalen Bot-Moderatoren, kommagetrennt
 - `SUPABASE_URL` und `SUPABASE_SERVICE_ROLE_KEY` – nur für den Gateway-Prozess, niemals im Browser
 - `OWNER_ROLE_IDS` und optional `MODERATOR_ROLE_IDS`
@@ -56,7 +62,7 @@ Die Slash-Befehle werden nach dem Start in allen Servern registriert, auf denen 
 
 Die im Dashboard gespeicherten Kanal-, Moderatorrollen- und Filterwerte überschreiben die entsprechenden Standardwerte für den ausgewählten Server. Der KI-Filter nutzt Cloudflare Workers AI und sendet Nachrichteninhalte zur Klassifikation an Cloudflare. Er meldet nur mögliche Treffer; Moderatoren entscheiden manuell. Das Workers-AI-Free-Kontingent ist begrenzt und kann bei Überschreitung auf Paid-Tarifen kostenpflichtig werden.
 
-Aktiviere im Discord Developer Portal die Intents `Server Members Intent` und `Message Content Intent`. Die Bot-Rolle muss oberhalb der Rollen liegen, die sie verwalten soll. Vergib nur notwendige Discord-Berechtigungen.
+Aktiviere im Discord Developer Portal die Intents `Server Members Intent` und `Message Content Intent`. Für die KI-Direktnachrichten müssen `VEXORA_AI_BRIDGE_URL` und `VEXORA_AI_BRIDGE_SECRET` im Gateway-Host gesetzt sein. Das Secret muss zusätzlich als Worker-Secret `VEXORA_AI_BRIDGE_SECRET` hinterlegt sein. Verwende für beide Hosts dasselbe zufällige, lange Geheimnis und veröffentliche es niemals. Die Bot-Rolle muss oberhalb der Rollen liegen, die sie verwalten soll. Vergib nur notwendige Discord-Berechtigungen.
 
 **Geheimnisse niemals in Chats oder GitHub veröffentlichen.** Tokens und Service-Role-Keys gehören ausschließlich in die Secret-/Environment-Einstellungen des Hosts.
 

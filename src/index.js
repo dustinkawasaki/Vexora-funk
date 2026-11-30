@@ -12,6 +12,7 @@ import { getGuildEnv, getGuildSettings, saveGuildSettings } from "./config/guild
 import { attachActivityGuard } from "./moderation/activityGuard.js";
 import { attachGlobalWarningAlerts, createGlobalWarning, isGlobalBotModerator } from "./moderation/globalWarnings.js";
 import { callDutyRpc, getJobDefinition, formatDuration } from "./economy/duty.js";
+import { handleSupportInteraction } from "./support.js";
 
 const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID"];
 const missing = required.filter(key => !process.env[key]);

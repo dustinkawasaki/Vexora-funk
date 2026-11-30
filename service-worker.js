@@ -1,4 +1,4 @@
-const CACHE = "vexora-pwa-v3";
+const CACHE = "vexora-pwa-v4";
 const CORE = ["./", "./index.html", "./dashboard.html", "./manifest.webmanifest", "./icon.svg", "./update.js", "./version.json"];
 
 self.addEventListener("install", event => {

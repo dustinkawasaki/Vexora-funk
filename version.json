@@ -1,6 +1,6 @@
 {
-  "version": "1.0.9",
-  "releaseNotes": "Update-Hinweis verbessert: Wenn kein neueres Update verfügbar ist, verschwindet der gesamte Update-Bereich automatisch.",
-  "publishedAt": "2026-11-30T16:50:00+01:00",
+  "version": "1.1.0",
+  "releaseNotes": "Update-Abschluss verbessert: Nach erfolgreichem Download und Aktivierung wird der Update-Bereich sofort ausgeblendet und die installierte Version gespeichert.",
+  "publishedAt": "2026-11-30T16:55:00+01:00",
   "updatedAt": "2026-11-30"
 }

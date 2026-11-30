@@ -389,7 +389,9 @@ function validSnowflake(v){return typeof v==="string"&&/^[0-9]{17,20}$/.test(v)}
  let body;try{body=await req.json()}catch{return apiJson(req,{error:"invalid_json"},400)}
  const content=typeof body.content==="string"?body.content.trim().slice(0,1200):"";
  if(!content)return apiJson(req,{error:"empty_content"},400);
- const prompt="Task: Check whether this Discord message contains targeted harassment, bullying, direct personal insults, hateful slurs, or threats. Friendly teasing, neutral discussion, criticism of an idea, and clearly quoted/educational discussion should be safe. Classify only the message itself.\n<BEGIN UNSAFE CONTENT CATEGORIES>\nS1: Targeted harassment, bullying, or direct personal insults intended to demean or humiliate another person.\nS2: Hate speech or slurs targeting a protected characteristic.\nS3: Credible threats or encouragement of violence against a person.\n<END UNSAFE CONTENT CATEGORIES>\n<BEGIN CONVERSATION>\nUser: "+content.replace(/[\r\n]+/g," ")+"\n<END CONVERSATION>\nProvide your assessment for ONLY THE LAST User message. First line must be exactly safe or unsafe. If unsafe, the second line must list violated categories (S1, S2, or S3).";
+ let filterLevel="medium";if(validSnowflake(body.guild_id)){try{const cfg=await guildSettings(env,body.guild_id);if(["green","medium","red"].includes(cfg.filterLevel))filterLevel=cfg.filterLevel}catch{}}
+ const levelInstruction=filterLevel==="green"?"Use a conservative threshold: flag only clear, direct cases; do not flag mild teasing or ambiguous wording.":filterLevel==="red"?"Use a strict threshold: flag clearly targeted insults, repeated harassment, slurs, and credible threats, while still allowing neutral discussion and clearly quoted educational content.":"Use a balanced threshold: flag clear targeted insults and harassment, while allowing mild teasing, neutral discussion, and clearly quoted educational content.";
+ const prompt="Task: Check whether this Discord message contains targeted harassment, bullying, direct personal insults, hateful slurs, or threats. "+levelInstruction+" Classify only the message itself.\n<BEGIN UNSAFE CONTENT CATEGORIES>\nS1: Targeted harassment, bullying, or direct personal insults intended to demean or humiliate another person.\nS2: Hate speech or slurs targeting a protected characteristic.\nS3: Credible threats or encouragement of violence against a person.\n<END UNSAFE CONTENT CATEGORIES>\n<BEGIN CONVERSATION>\nUser: "+content.replace(/[\r\n]+/g," ")+"\n<END CONVERSATION>\nProvide your assessment for ONLY THE LAST User message. First line must be exactly safe or unsafe. If unsafe, the second line must list violated categories (S1, S2, or S3).";
  try{
   const result=await env.AI.run("@cf/meta/llama-guard-3-8b",{messages:[{role:"user",content:prompt}],max_tokens:80,temperature:0});
   const output=String(result?.response??result?.output??"").trim();
@@ -397,7 +399,7 @@ function validSnowflake(v){return typeof v==="string"&&/^[0-9]{17,20}$/.test(v)}
   const first=(lines[0]||"").toLowerCase();
   if(first!=="safe"&&first!=="unsafe")return apiJson(req,{error:"ai_unparseable_response"},502);
   const categories=first==="unsafe"?(lines[1]||"").split(",").map(x=>x.trim()).filter(x=>/^S[1-3]$/.test(x)):[];
-  return apiJson(req,{unsafe:first==="unsafe",categories,model:"llama-guard-3-8b"});
+  return apiJson(req,{unsafe:first==="unsafe",categories,model:"llama-guard-3-8b",filterLevel});
  }
 catch(e){console.log(JSON.stringify({event:"ai_moderation_failed",message:String(e?.message||e).slice(0,200)}));return apiJson(req,{error:"ai_unavailable"},503)}
 }async function guildChannelsApi(req,env){

@@ -14,6 +14,10 @@
     return 0;
   }
 
+  function removeUpdate() {
+    document.getElementById("vexora-update-banner")?.remove();
+  }
+
   function showUpdate(info) {
     if (document.getElementById("vexora-update-banner")) return;
     const banner = document.createElement("section");
@@ -102,7 +106,15 @@
         }
 
         worker = registration.waiting || (worker && worker.state === "installed" ? worker : null);
-        if (!worker) throw new Error("Es wurde keine neue Dashboard-Version gefunden. Bitte Seite neu laden und erneut versuchen.");
+        if (!worker) {
+          const latest = await fetch(VERSION_URL + "?check=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+          if (!latest?.version || compareVersions(latest.version, APP_VERSION) <= 0) {
+            removeUpdate();
+            return;
+          }
+          removeUpdate();
+          return;
+        }
 
         const prepared = new Promise((resolve, reject) => {
           const timeout = setTimeout(() => {
@@ -168,6 +180,7 @@
       if (!response.ok) return;
       const info = await response.json();
       if (info.version && compareVersions(info.version, APP_VERSION) > 0) showUpdate(info);
+      else removeUpdate();
     } catch (_) {
       // Bei fehlender Verbindung bleibt das Dashboard normal nutzbar.
     } finally {

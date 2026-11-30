@@ -1,6 +1,6 @@
 {
-  "version": "1.1.1",
-  "releaseNotes": "Update-System: Kritische Dashboard- und Update-Dateien werden zuerst aktuell vom Server geladen. Alte Cache-Dateien werden nur noch offline verwendet.",
-  "publishedAt": "2026-11-30T17:05:00+01:00",
+  "version": "1.1.2",
+  "releaseNotes": "VEXORA 1.1.2: KI-Direktnachrichten ohne Slash-Befehl oder Präfix; Developer-DMs bei neu hinzugefügten Servern mit Serverdaten; Live-Anzeige der Serveranzahl; exklusive Developer-Benachrichtigungen bei Änderungen globaler Bot-Rollen; automatische Update-DMs an alle Serverbesitzer. Für die KI-DMs müssen VEXORA_AI_BRIDGE_URL und ein gemeinsames VEXORA_AI_BRIDGE_SECRET im Gateway-Host sowie dasselbe Secret als Cloudflare-Worker-Secret gesetzt werden. Bekannte Einrichtung: Discord Message Content Intent aktivieren. Keine bekannten Update-bedingten Funktionsausfälle dokumentiert.",
+  "publishedAt": "2026-11-30T15:00:00+01:00",
   "updatedAt": "2026-11-30"
 }

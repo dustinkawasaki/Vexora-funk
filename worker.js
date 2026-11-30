@@ -514,7 +514,7 @@ async function ownerRoleApi(req,env){
  const member=await fetch("https://discord.com/api/v10/guilds/"+gid+"/members/"+target,{headers:{Authorization:"Bot "+env.DISCORD_BOT_TOKEN}});
  if(member.status===404)return apiJson(req,{error:"member_not_in_guild"},404);
  if(!member.ok)return apiJson(req,{error:"discord_member_check_failed",discord_status:member.status},502);
- const saved=await db(env,target,{bot_role:role==="remove"?null:role,updated_by:check.session.user.id,updated_guild_id:gid});
+ const saved=await db(env,target,{bot_role:role==="remove"?null:role,updated_by:check.session.user.id});
  return apiJson(req,{ok:true,user_id:target,bot_role:saved?.bot_role||null});
 }
 

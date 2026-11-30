@@ -276,7 +276,7 @@ async function discordApi(env,path,method="GET",body){const r=await fetch("https
 async function dmUser(env,uid,content,components){const ch=await discordApi(env,"/users/@me/channels","POST",{recipient_id:uid});await discordApi(env,"/channels/"+ch.id+"/messages","POST",{content,components,allowed_mentions:{parse:[]}})}
 async function notifyVexoraDevelopers(env,content){
  const ids=String(env.BOT_DEVELOPER_IDS||env.VEXORA_DEVELOPER_IDS||"").split(",").map(x=>x.trim()).filter(validSnowflake);
- for(const id of ids)await dmUser(env,id,content+"\\n\\n-# VEXORA Bot",[]).catch(e=>console.log(JSON.stringify({event:"developer_dm_failed",user_id:id,message:String(e?.message||e).slice(0,120)})));
+ for(const id of ids)await dmUser(env,id,content+"\n\n-# VEXORA Bot",[]).catch(e=>console.log(JSON.stringify({event:"developer_dm_failed",user_id:id,message:String(e?.message||e).slice(0,120)})));
 }
 async function directMessageAiApi(req,env){
  if(!env.VEXORA_AI_BRIDGE_SECRET||req.headers.get("X-Vexora-Bridge-Secret")!==env.VEXORA_AI_BRIDGE_SECRET)return Response.json({error:"unauthorized"},{status:401});

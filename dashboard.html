@@ -123,7 +123,7 @@ main{padding-top:clamp(28px,4vw,54px)}
 <header><a class="brand" href="./">VEXORA <span>BOT</span></a><div style="display:flex;gap:8px;align-items:center"><a class="btn primary" id="loginBtn" href="https://vexora-discord.dustinleon11.workers.dev/auth/login">Konto verbinden</a><a class="btn" href="./">Zur Website</a></div></header>
 <div class="layout">
 <aside><nav class="nav">
-<a class="active" href="#overview">Übersicht</a><a id="ownerNav" href="#ownerPanel" style="display:none">Owner</a><a href="#modules">Funktionen</a><a href="#setup">Server-Einrichtung</a><a href="#logs">Logs & Kanäle</a><a href="#notifications">DM-Meldungen</a><a href="#protection">Schutzsysteme</a><a href="#moderation">Moderation</a><a href="#team">Team & Rechte</a>
+<a class="active" href="#overview">Übersicht</a><a id="ownerNav" href="#ownerPanel" style="display:none">Owner-Bereich</a><a href="#modules">Funktionen</a><a href="#setup">Server-Einrichtung</a><a href="#logs">Logs & Kanäle</a><a href="#notifications">DM-Meldungen</a><a href="#protection">Schutzsysteme</a><a href="#moderation">Moderation</a><a href="#team">Team & Rechte</a>
 </nav></aside>
 <main>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><p class="muted" style="margin:0 0 5px">VEXORA CONTROL CENTER</p><h1>Dashboard</h1><p class="muted">Verwalte VEXORA-Einstellungen für deinen Discord-Server.</p></div><span class="status" id="connectionStatus"><i class="dot"></i> Nicht angemeldet</span></div>
@@ -136,7 +136,17 @@ main{padding-top:clamp(28px,4vw,54px)}
 
 <section class="section" id="ownerPanel" style="display:none">
 <h2>👑 VEXORA Owner-Control</h2>
-<p>Nur dein festgelegtes Owner-Konto kann diesen Bereich öffnen. Bot-Ränge gelten global für VEXORA – nicht nur für den ausgewählten Discord-Server.</p>
+<p>Nur dein festgelegtes Owner-Konto kann diesen Bereich öffnen. Bot-Ränge gelten global für VEXORA – nicht nur für den ausgewählten Discord-Server.</p><div class="section" style="margin-top:18px;background:rgba(7,15,27,.45)">
+<h2>🎫 Globales Support-System</h2>
+<p>Lege fest, in welchem Staff-Kanal neue VEXORA-Supportfälle dieses Servers angezeigt werden. Diese Einstellung kann nur das VEXORA-Owner-Konto ändern.</p>
+<div class="fieldgrid">
+ <div class="field"><label for="ownerSupportChannel">Staff-Kanal für Supportfälle</label><select id="ownerSupportChannel"><option value="">Server auswählen …</option></select></div>
+ <div class="field"><label>Wer darf Fälle übernehmen?</label><input value="Bot Moderator · Bot Admin · Bot Teammitglied" disabled></div>
+</div>
+<div class="actions"><button class="btn primary" type="button" id="ownerSupportSave">Support-Einstellung speichern</button></div>
+<p class="muted" id="ownerSupportStatus" aria-live="polite">Wähle einen Server, um die Support-Einstellungen zu laden.</p>
+<p class="muted">Nur die aktuell zugewiesene Person darf einen Fall priorisieren, weiterleiten oder schließen. Der Owner kann Fälle einsehen, erhält dadurch aber keine Bearbeitungsrechte.</p>
+</div>
 <div class="fieldgrid">
  <div class="field"><label for="ownerGuildSelect">Discord-Server auswählen</label><select id="ownerGuildSelect"><option value="">Server auswählen</option></select></div>
  <div class="field"><label for="ownerMemberSearch">Mitglied suchen</label><input id="ownerMemberSearch" type="search" minlength="2" maxlength="32" placeholder="Mindestens 2 Zeichen: Name oder Nutzername"><small class="muted">Es werden Mitglieder des ausgewählten Servers gesucht.</small></div>
@@ -231,7 +241,21 @@ async function loadGuildChannels(){const gid=document.getElementById("serverName
 async function loadGuildRoles(){const gid=document.getElementById("serverName").value;if(!gid)return;const fields=["kickRole","banRole","muteRole","dispatcherRole","moderatorRole","policeFactionRole","fireFactionRole","emsFactionRole","truckerFactionRole","militaryFactionRole"];const selected=Object.fromEntries(fields.map(id=>[id,document.getElementById(id).value]));try{const r=await apiFetch("/api/roles?guild_id="+encodeURIComponent(gid));const d=await responseData(r);if(!r.ok)throw new Error(d.error||"HTTP "+r.status);for(const id of fields){const el=document.getElementById(id);el.replaceChildren(new Option("Keine Rolle ausgewählt",""));for(const role of d.roles||[])el.add(new Option(role.name,role.id));el.value=selected[id]||"";}if(!d.roles?.length)status.textContent="Keine Rollen zurückgegeben. Prüfe, ob VEXORA dem Server beigetreten ist.";}catch(e){status.textContent="Rollen nicht geladen: "+e.message+" · Prüfe, ob VEXORA auf diesem Server ist und Zugriff auf Rollen hat.";}}
 async function saveGuildConfig(){const gid=document.getElementById("serverName").value;if(!gid){status.textContent="Bitte zuerst einen Server auswählen.";return;}const btn=document.getElementById("saveBtn");btn.disabled=true;status.textContent="Speichere …";try{const r=await apiFetch("/api/config?guild_id="+encodeURIComponent(gid),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({settings:read()})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Speichern fehlgeschlagen");status.textContent="Einstellungen dauerhaft gespeichert ✓";document.getElementById("configMetric").textContent="Gespeichert";}catch(e){status.textContent="Nicht gespeichert: "+e.message;}finally{btn.disabled=false;}}
 
-async function ownerSearchMembers(){
+async function loadOwnerSupportConfig(){
+ const gid=document.getElementById("ownerGuildSelect").value,sel=document.getElementById("ownerSupportChannel"),out=document.getElementById("ownerSupportStatus");
+ if(!gid){sel.replaceChildren(new Option("Server auswählen",""));out.textContent="Wähle einen Server.";return;}
+ out.textContent="Support-Einstellungen werden geladen …";sel.replaceChildren(new Option("Lade Kanäle …",""));
+ try{const r=await apiFetch("/api/owner/support-config?guild_id="+encodeURIComponent(gid));const d=await responseData(r);if(!r.ok)throw new Error(d.error||"Laden fehlgeschlagen (HTTP "+r.status+")");sel.replaceChildren(new Option("Kein Kanal ausgewählt",""));for(const c of d.channels||[])sel.add(new Option("#"+c.name,c.id));sel.value=d.support_channel_id||"";out.textContent="Support-Kanal geladen. Bot Moderator, Bot Admin und Bot Teammitglied dürfen Fälle übernehmen.";}
+ catch(e){sel.replaceChildren(new Option("Kanäle konnten nicht geladen werden",""));out.textContent="Fehler: "+e.message;}
+}
+async function saveOwnerSupportConfig(){
+ const gid=document.getElementById("ownerGuildSelect").value,channel=document.getElementById("ownerSupportChannel").value,out=document.getElementById("ownerSupportStatus"),btn=document.getElementById("ownerSupportSave");
+ if(!gid||!channel){out.textContent="Bitte zuerst einen Server und einen Staff-Kanal auswählen.";return;}
+ btn.disabled=true;out.textContent="Speichere Support-Einstellung …";
+ try{const r=await apiFetch("/api/owner/support-config?guild_id="+encodeURIComponent(gid),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel_id:channel})});const d=await responseData(r);if(!r.ok)throw new Error(d.error||"Speichern fehlgeschlagen (HTTP "+r.status+")");out.textContent="✓ Staff-Kanal gespeichert. Neue Supportfälle erscheinen in <#"+d.support_channel_id+">.";}
+ catch(e){out.textContent="Fehler: "+e.message;}finally{btn.disabled=false;}
+}
+\nasync function ownerSearchMembers(){
  const gid=document.getElementById("ownerGuildSelect").value,q=document.getElementById("ownerMemberSearch").value.trim(),sel=document.getElementById("ownerMemberSelect"),out=document.getElementById("ownerStatus");
  if(!gid){out.textContent="Bitte zuerst einen Server auswählen.";return;}
  if(q.length<2){out.textContent="Bitte mindestens 2 Zeichen eingeben.";return;}
@@ -256,7 +280,7 @@ document.getElementById("policyModal").addEventListener("click",e=>{if(e.target.
 document.getElementById("acceptConsent").addEventListener("click",acceptDashboardConsent);
 document.getElementById("declineConsent").addEventListener("click",declineDashboardConsent);
 lockDashboard();
-document.getElementById("ownerSearchBtn").addEventListener("click",ownerSearchMembers);
+document.getElementById("ownerSearchBtn").addEventListener("click",ownerSearchMembers);\ndocument.getElementById("ownerGuildSelect").addEventListener("change",loadOwnerSupportConfig);\ndocument.getElementById("ownerSupportSave").addEventListener("click",saveOwnerSupportConfig);
 document.getElementById("ownerMemberSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ownerSearchMembers();}});
 document.getElementById("ownerApplyBtn").addEventListener("click",ownerApplyRole);
 

@@ -1,4 +1,4 @@
-const CACHE = "vexora-pwa-v11";
+const CACHE = "vexora-pwa-v12";
 const CORE = [
   "./",
   "./index.html",

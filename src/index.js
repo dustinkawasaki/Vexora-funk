@@ -27,9 +27,70 @@ const client = new Client({ intents: [
 ] });
 
 let commandsReady = false;
+let clientReadyForGuildAlerts = false;
 const setupCommandState = new Map();
+const aiDmCooldown = new Map();
+const developerIds = () => (process.env.VEXORA_DEVELOPER_IDS || "").split(",").map(id => id.trim()).filter(id => /^\\d{17,20}$/.test(id));
+
+async function updateBotPresence() {
+  const count = client.guilds.cache.size;
+  client.user?.setActivity(`auf ${count} Discord-Servern`);
+}
+
+async function notifyDevelopersAboutGuild(guild) {
+  const ids = developerIds();
+  if (!ids.length) return;
+  const owner = await guild.fetchOwner().catch(() => null);
+  const details = [
+    "🆕 **VEXORA Bot wurde zu einem neuen Server hinzugefügt**",
+    `**Server:** ${guild.name}`,
+    `**Server-ID:** ${guild.id}`,
+    `**Besitzer:** ${owner ? `${owner.user.tag} (${owner.id})` : guild.ownerId}`,
+    `**Mitglieder:** ${guild.memberCount ?? "Unbekannt"}`,
+    `**Beigetreten:** <t:${Math.floor(Date.now() / 1000)}:F>`,
+    `**VEXORA ist jetzt auf ${client.guilds.cache.size} Servern.**`,
+    "",
+    "-# VEXORA Bot"
+  ].join("\\n");
+  for (const id of ids) {
+    const user = await client.users.fetch(id).catch(() => null);
+    await user?.send({ content: details, allowedMentions: { parse: [] } }).catch(error => {
+      console.error("VEXORA: Developer-Servermeldung konnte nicht zugestellt werden:", error.message);
+    });
+  }
+}
+
+async function answerDirectMessage(message) {
+  if (message.author.bot || message.guild || message.channel.type !== 1) return;
+  const question = String(message.content || "").trim();
+  if (!question) return;
+  const last = aiDmCooldown.get(message.author.id) || 0;
+  if (Date.now() - last < 2500) return;
+  aiDmCooldown.set(message.author.id, Date.now());
+  if (!process.env.VEXORA_AI_BRIDGE_URL || !process.env.VEXORA_AI_BRIDGE_SECRET) {
+    await message.reply("Die VEXORA-KI in Direktnachrichten ist noch nicht vollständig eingerichtet.").catch(() => null);
+    return;
+  }
+  await message.channel.sendTyping().catch(() => null);
+  try {
+    const response = await fetch(new URL("/api/ai/dm", process.env.VEXORA_AI_BRIDGE_URL), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Vexora-Bridge-Secret": process.env.VEXORA_AI_BRIDGE_SECRET },
+      body: JSON.stringify({ userId: message.author.id, question: question.slice(0, 1500) })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.answer) throw new Error(data.error || `KI-Dienst HTTP ${response.status}`);
+    const footer = `\\n\\n-# VEXORA Bot • Auf ${client.guilds.cache.size} Discord-Servern`;
+    await message.reply({ content: (String(data.answer).slice(0, 1800) + footer), allowedMentions: { parse: [] } });
+  } catch (error) {
+    console.error("VEXORA: DM-KI fehlgeschlagen:", error.message);
+    await message.reply("Die KI konnte gerade nicht antworten. Bitte versuche es später erneut.").catch(() => null);
+  }
+}
 client.once(Events.ClientReady, async ready => {
   console.log(`VEXORA Bot online: ${ready.user.tag}`);
+  clientReadyForGuildAlerts = true;
+  await updateBotPresence();
   try {
     const guildIds = [...ready.guilds.cache.keys()];
     if (!guildIds.length && process.env.DISCORD_GUILD_ID) guildIds.push(process.env.DISCORD_GUILD_ID);
@@ -52,6 +113,8 @@ client.once(Events.ClientReady, async ready => {
   }
 });
 client.on(Events.GuildCreate, async guild => {
+  await updateBotPresence();
+  if (clientReadyForGuildAlerts) await notifyDevelopersAboutGuild(guild);
   if (!commandsReady) return;
   try {
     await registerCommands({ token: process.env.DISCORD_TOKEN, clientId: process.env.DISCORD_CLIENT_ID, guildIds: [guild.id] });
@@ -59,6 +122,9 @@ client.on(Events.GuildCreate, async guild => {
     console.error(`VEXORA: Slash-Commands für Server ${guild.id} konnten nicht registriert werden:`, error);
   }
 });
+
+client.on(Events.GuildDelete, updateBotPresence);
+client.on(Events.MessageCreate, message => { void answerDirectMessage(message); });
 
 attachMessageScanner(client);
 attachLogging(client);

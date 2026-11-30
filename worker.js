@@ -592,7 +592,10 @@ catch(e){console.log(JSON.stringify({event:"ai_moderation_failed",message:String
  const cr=await fetch("https://discord.com/api/v10/guilds/"+gid+"/channels",{headers:{Authorization:"Bot "+env.DISCORD_BOT_TOKEN}});
  if(!cr.ok)return apiJson(req,{error:cr.status===404?"bot_not_in_guild":"discord_channels_failed"},cr.status===404?409:502);
  const all=await cr.json();
- const channels=all.filter(c=>[0,5,15].includes(c.type)).map(c=>({id:c.id,name:c.name,type:c.type,parent_id:c.parent_id||null}));
+ // Return every guild channel type used by the dashboard. Categories are included
+ // for visibility but marked non-selectable in the UI.
+ const supported=new Set([0,2,4,5,13,15,16]);
+ const channels=all.filter(c=>supported.has(c.type)).map(c=>({id:c.id,name:c.name,type:c.type,parent_id:c.parent_id||null}));
  return apiJson(req,{channels});
 }async function guildRolesApi(req,env){
  const u=new URL(req.url),gid=u.searchParams.get("guild_id"),session=await openSession(req,env);
@@ -608,7 +611,10 @@ catch(e){console.log(JSON.stringify({event:"ai_moderation_failed",message:String
  const response=await fetch("https://discord.com/api/v10/guilds/"+gid+"/roles",{headers:{Authorization:"Bot "+env.DISCORD_BOT_TOKEN}});
  if(!response.ok)return apiJson(req,{error:response.status===404?"bot_not_in_guild":"discord_roles_failed"},response.status===404?409:502);
  const all=await response.json();
- const roles=all.filter(role=>role.id!==gid&&!role.managed).map(role=>({id:role.id,name:role.name,position:role.position})).sort((a,b)=>b.position-a.position);
+ // Include managed integration/bot roles in the response so none silently disappear.
+ // They are marked managed and disabled by the dashboard because Discord prevents
+ // assigning most managed roles through the normal role-management API.
+ const roles=all.filter(role=>role.id!==gid).map(role=>({id:role.id,name:role.name,position:role.position,managed:role.managed===true})).sort((a,b)=>b.position-a.position);
  return apiJson(req,{roles});
 }
 async function oauthApi(req,env,kind){const s=await openSession(req,env);if(!s)return apiJson(req,{error:"not_authenticated"},401);if(kind==="me")return apiJson(req,{user:s.user,isVexoraOwner:dev(s.user.id,env)});const r=await fetch("https://discord.com/api/v10/users/@me/guilds",{headers:{Authorization:"Bearer "+s.access_token}});if(!r.ok){const detail=(await r.text()).slice(0,250);console.log(JSON.stringify({event:"oauth_guild_fetch_failed",status:r.status,detail}));return apiJson(req,{error:"discord_api_error",discord_status:r.status},502)}let gs;try{gs=await r.json()}catch{return apiJson(req,{error:"discord_invalid_guild_response"},502)}if(!Array.isArray(gs))return apiJson(req,{error:"discord_invalid_guild_response"},502);const guilds=gs.map(g=>{let p=0n;try{p=BigInt(g.permissions||"0")}catch{}const manageable=g.owner===true||(p&8n)!==0n||(p&32n)!==0n;return{id:g.id,name:g.name,icon:g.icon,owner:g.owner===true,manageable}});return apiJson(req,{guilds})}

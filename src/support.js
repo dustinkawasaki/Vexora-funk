@@ -93,12 +93,7 @@ async function makeTicket(interaction, values) {
   const row = rows[0];
   if (!row) throw new Error("Der Supportfall konnte nicht gespeichert werden.");
   const ticketEmbed = new EmbedBuilder().setColor(0x78a6ff).setTitle("Dein VEXORA-Supportfall #" + row.case_number)
-    .setDescription("Deine Anfrage wurde erstellt. Ein Supportmitglied wird sie übernehmen.
-
-**Betreff:** " + values.subject + "
-**Kategorie:** " + values.category + "
-
-" + values.description);
+    .setDescription("Deine Anfrage wurde erstellt. Ein Supportmitglied wird sie übernehmen.\n\n**Betreff:** " + values.subject + "\n**Kategorie:** " + values.category + "\n\n" + values.description);
   await category.send({ content: "<@" + interaction.user.id + "> Dein Ticket wurde erstellt.", embeds: [ticketEmbed], allowedMentions: { users: [interaction.user.id] } });
   const staffMessage = await staffChannel.send({ embeds: [caseEmbed(row)], components: staffCardButtons(row), allowedMentions: { parse: [] } });
   const saved = await updateCase(row.id, {}, { staff_channel_id: staffChannel.id, staff_message_id: staffMessage.id });

@@ -636,7 +636,8 @@ async function ownerSupportConfigApi(req,env){
   const r=await fetch("https://discord.com/api/v10/guilds/"+gid+"/channels",{headers:{Authorization:"Bot "+env.DISCORD_BOT_TOKEN}});
   if(!r.ok)return apiJson(req,{error:"discord_channels_unavailable"},502);
   const channels=(await r.json()).filter(c=>c.type===0).map(c=>({id:c.id,name:c.name,type:c.type}));
-  return apiJson(req,{support_channel_id:settings.supportChannelId||"",channels});
+  const cases=await supportDb(env,"vexora_support_cases",{guild_id:"eq."+gid,select:"id,case_number,creator_id,creator_name,subject,category,status,assigned_user_id,priority,created_at,ticket_channel_id",order:"created_at.desc",limit:"100"});
+  return apiJson(req,{support_channel_id:settings.supportChannelId||"",channels,cases});
  }
  let body;try{body=await req.json()}catch{return apiJson(req,{error:"invalid_json"},400)}
  const channelId=String(body.channel_id||"");

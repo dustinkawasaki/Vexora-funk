@@ -510,6 +510,7 @@ async function ownerRoleApi(req,env){
  if(!["teammitglied","moderator","admin","remove"].includes(role))return apiJson(req,{error:"invalid_role"},400);
  if(dev(target,env))return apiJson(req,{error:"owner_account_protected"},403);
  if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY)return apiJson(req,{error:"database_not_configured"},503);
+ if(!env.DISCORD_BOT_TOKEN)return apiJson(req,{error:"bot_token_missing"},503);
  const member=await fetch("https://discord.com/api/v10/guilds/"+gid+"/members/"+target,{headers:{Authorization:"Bot "+env.DISCORD_BOT_TOKEN}});
  if(member.status===404)return apiJson(req,{error:"member_not_in_guild"},404);
  if(!member.ok)return apiJson(req,{error:"discord_member_check_failed",discord_status:member.status},502);

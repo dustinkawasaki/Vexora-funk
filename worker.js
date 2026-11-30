@@ -384,8 +384,8 @@ function supportEmbed(row){return{title:"VEXORA Support · Fall #"+row.case_numb
 function supportButtons(row){const buttons=[];if(row.status==="open"&&!row.assigned_user_id)buttons.push({type:2,style:3,label:"Übernehmen",custom_id:"vxs:claim:"+row.id});if(row.assigned_user_id&&row.status!=="closed")buttons.push({type:2,style:1,label:"Fall verwalten",custom_id:"vxs:manage:"+row.id});return buttons.length?[{type:1,components:buttons}]:[]}
 async function supportRefreshCard(env,row){if(!row.staff_channel_id||!row.staff_message_id)return;await discordApi(env,"/channels/"+row.staff_channel_id+"/messages/"+row.staff_message_id,"PATCH",{embeds:[supportEmbed(row)],components:supportButtons(row)}).catch(()=>null)}
 async function supportSetAccess(env,gid,channelId,creatorId,assignedId){
- const bot=await discordApi(env,"/users/@me");const overwrites=[{id:gid,type:0,deny:"1024",allow:"0"},{id:creatorId,type:1,allow:"100368",deny:"0"},{id:bot.id,type:1,allow:"100368",deny:"0"}];
- if(assignedId)overwrites.push({id:assignedId,type:1,allow:"100368",deny:"0"});
+ const bot=await discordApi(env,"/users/@me");const overwrites=[{id:gid,type:0,deny:"1024",allow:"0"},{id:creatorId,type:1,allow:"101376",deny:"0"},{id:bot.id,type:1,allow:"101392",deny:"0"}];
+ if(assignedId)overwrites.push({id:assignedId,type:1,allow:"101376",deny:"0"});
  await discordApi(env,"/channels/"+channelId,"PATCH",{permission_overwrites:overwrites});
 }
 async function supportCreate(env,i,values){
@@ -394,7 +394,7 @@ async function supportCreate(env,i,values){
  const staffChannel=await discordApi(env,"/channels/"+staffChannelId);if(staffChannel.guild_id!==gid||staffChannel.type!==0)throw Error("Der konfigurierte Staff-Kanal ist ungültig.");
  const name="support-"+String(i.member?.user?.username||"ticket").toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,18)+"-"+Date.now().toString().slice(-4);
  const bot=await discordApi(env,"/users/@me");
- const overwrites=[{id:gid,type:0,deny:"1024",allow:"0"},{id:uid,type:1,allow:"100368",deny:"0"},{id:bot.id,type:1,allow:"100368",deny:"0"}];
+ const overwrites=[{id:gid,type:0,deny:"1024",allow:"0"},{id:uid,type:1,allow:"101376",deny:"0"},{id:bot.id,type:1,allow:"101376",deny:"0"}];
  const channel=await discordApi(env,"/guilds/"+gid+"/channels","POST",{name,type:0,permission_overwrites:overwrites,reason:"VEXORA Supportfall von "+uid});
  const user=i.member?.user||i.user||{};
  const rows=await supportDb(env,"vexora_support_cases",{}, "POST",{guild_id:gid,creator_id:uid,creator_name:user.global_name||user.username||uid,subject:values.subject,category:values.category,description:values.description,ticket_channel_id:channel.id,status:"open"});

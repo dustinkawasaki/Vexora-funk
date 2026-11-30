@@ -19,8 +19,15 @@
   }
 
   function dismissedVersion() {
-    try { return localStorage.getItem("vexora-dismissed-update") || ""; }
-    catch (_) { return ""; }
+    try {
+      const dismissed = localStorage.getItem("vexora-dismissed-update") || "";
+      const installed = localStorage.getItem("vexora-installed-version") || "";
+      return compareVersions(installed, dismissed) > 0 ? installed : dismissed;
+    } catch (_) { return ""; }
+  }
+
+  function markInstalled(version) {
+    try { localStorage.setItem("vexora-installed-version", String(version)); } catch (_) {}
   }
 
   function dismissVersion(version) {
@@ -161,6 +168,8 @@
         worker.postMessage({ type: "SKIP_WAITING" });
         await controllerChanged;
 
+        markInstalled(info.version);
+        removeUpdate();
         status.textContent = "Update abgeschlossen. Dashboard wird neu gestartet …";
         const target = new URL(location.href);
         target.searchParams.set("vexora_refresh", String(Date.now()));
@@ -186,7 +195,9 @@
       const response = await fetch(VERSION_URL + "?check=" + Date.now(), { cache: "no-store" });
       if (!response.ok) return;
       const info = await response.json();
-      if (info.version && compareVersions(info.version, APP_VERSION) > 0 && dismissedVersion() !== String(info.version)) showUpdate(info);
+      const installedVersion = dismissedVersion();
+      const effectiveVersion = compareVersions(installedVersion, APP_VERSION) > 0 ? installedVersion : APP_VERSION;
+      if (info.version && compareVersions(info.version, effectiveVersion) > 0) showUpdate(info);
       else removeUpdate();
     } catch (_) {
       // Bei fehlender Verbindung bleibt das Dashboard normal nutzbar.

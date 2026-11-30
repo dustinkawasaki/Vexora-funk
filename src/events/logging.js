@@ -1,6 +1,26 @@
 import { Events, EmbedBuilder } from "discord.js";
 import { getGuildEnv } from "../config/guildConfig.js";
 
+async function sendDmAlert(client, guild, eventKey, title, details) {
+  try {
+    const settings = await (await import("../config/guildConfig.js")).getGuildSettings(guild.id);
+    if (settings.dmNotificationsEnabled !== true || !settings.notificationUserId) return;
+    if (settings.notificationEvents?.[eventKey] === false) return;
+    const recipient = await client.users.fetch(settings.notificationUserId).catch(() => null);
+    if (!recipient) return;
+    const message = [
+      "🔔 **VEXORA-Sicherheitsmeldung**",
+      `Server: **${guild.name}**`,
+      `Ereignis: **${title}**`,
+      details,
+      `Zeit: <t:${Math.floor(Date.now() / 1000)}:F>`,
+    ].filter(Boolean).join("\\n").slice(0, 1900);
+    await recipient.send({ content: message, allowedMentions: { parse: [] } }).catch(() => null);
+  } catch (error) {
+    console.error("VEXORA: DM-Sicherheitsmeldung fehlgeschlagen:", error.message);
+  }
+}
+
 async function sendLog(guild, title, description, color = 0x2878ff) {
   const env = await getGuildEnv(guild.id);
   if (env.VEXORA_LOGS_ENABLED !== "true" || !env.LOG_CHANNEL_ID) return;
@@ -17,7 +37,7 @@ export function attachLogging(client) {
       const channel = await member.guild.channels.fetch(env.WELCOME_CHANNEL_ID).catch(() => null);
       if (channel?.isTextBased()) await channel.send({ content: `Willkommen auf **VEXORA** <@${member.id}>! Bitte lies die Serverregeln.`, allowedMentions: { users: [member.id] } }).catch(() => null);
     }
-    await sendLog(member.guild, "Mitglied beigetreten", `<@${member.id}> · ${member.user.tag} · ID: ${member.id}`, 0x22c55e);
+    await sendLog(member.guild, "Mitglied beigetreten", `<@${member.id}> · ${member.user.tag} · ID: ${member.id}`, 0x22c55e);\n    await sendDmAlert(client, member.guild, "memberJoin", "Neues Mitglied beigetreten", `Mitglied: ${member.user.tag} · ID: ${member.id}`);
   });
   client.on(Events.GuildMemberRemove, async member => {
     const env = await getGuildEnv(member.guild.id);
@@ -25,7 +45,7 @@ export function attachLogging(client) {
       const channel = await member.guild.channels.fetch(env.GOODBYE_CHANNEL_ID).catch(() => null);
       if (channel?.isTextBased()) await channel.send({ content: `<@${member.id}> hat den Server verlassen.`, allowedMentions: { parse: [] } }).catch(() => null);
     }
-    await sendLog(member.guild, "Mitglied hat verlassen", `${member.user?.tag ?? "Unbekannt"} · ID: ${member.id}`, 0xf59e0b);
+    await sendLog(member.guild, "Mitglied hat verlassen", `${member.user?.tag ?? "Unbekannt"} · ID: ${member.id}`, 0xf59e0b);\n    await sendDmAlert(client, member.guild, "memberLeave", "Mitglied hat den Server verlassen oder wurde entfernt", `Mitglied-ID: ${member.id}`);
   });
   client.on(Events.MessageDelete, async message => {
     if (!message.guild || message.author?.bot) return;

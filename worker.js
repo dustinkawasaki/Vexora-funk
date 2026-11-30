@@ -302,7 +302,7 @@ async function pollAuditLogNotifications(env){
     selected.push("• **"+title+"**\n"+actor+" · "+target+(reason?"\n"+reason:""));
    }
    if(selected.length){
-    const guildName=String(settings.serverName||"Discord-Server").slice(0,80);
+    let guildName=String(settings.serverName||"Discord-Server").slice(0,80);try{const guildInfo=await discordApi(env,"/guilds/"+gid);if(guildInfo?.name)guildName=String(guildInfo.name).slice(0,80)}catch{}
     const content=("🔔 **VEXORA-Sicherheitsmeldung** · "+guildName+"\n"+selected.slice(0,12).join("\n\n")).slice(0,1900);
     await dmUser(env,recipient,content,[]);
    }

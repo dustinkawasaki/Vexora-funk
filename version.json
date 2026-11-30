@@ -1,6 +1,6 @@
 {
-  "version": "1.0.6",
-  "releaseNotes": "Dashboard-JavaScript repariert: Ein fehlerhaftes Zeilenumbruch-Zeichen hatte das gesamte Dashboard-Script blockiert. Zustimmung und Update-Erkennung korrigiert.",
-  "publishedAt": "2026-11-30T16:35:00Z",
+  "version": "1.0.7",
+  "releaseNotes": "Manueller Update-Download mit Fortschrittsanzeige ergänzt. Serverbesitzer können Update-DMs aktivieren; optional sind Update-Ankündigungen in einem Discord-Kanal möglich.",
+  "publishedAt": "2026-11-30T16:50:00Z",
   "updatedAt": "2026-11-30"
 }

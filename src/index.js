@@ -51,7 +51,7 @@ async function notifyDevelopersAboutGuild(guild) {
     `**VEXORA ist jetzt auf ${client.guilds.cache.size} Servern.**`,
     "",
     "-# VEXORA Bot"
-  ].join("\\n");
+  ].join("\n");
   for (const id of ids) {
     const user = await client.users.fetch(id).catch(() => null);
     await user?.send({ content: details, allowedMentions: { parse: [] } }).catch(error => {
@@ -80,7 +80,7 @@ async function answerDirectMessage(message) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.answer) throw new Error(data.error || `KI-Dienst HTTP ${response.status}`);
-    const footer = `\\n\\n-# VEXORA Bot • Auf ${client.guilds.cache.size} Discord-Servern`;
+    const footer = `\n\n-# VEXORA Bot • Auf ${client.guilds.cache.size} Discord-Servern`;
     await message.reply({ content: (String(data.answer).slice(0, 1800) + footer), allowedMentions: { parse: [] } });
   } catch (error) {
     console.error("VEXORA: DM-KI fehlgeschlagen:", error.message);

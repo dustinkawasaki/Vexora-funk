@@ -1,9 +1,9 @@
 import { Events, EmbedBuilder } from "discord.js";
-import { getGuildEnv } from "../config/guildConfig.js";
+import { getGuildEnv, getGuildSettings } from "../config/guildConfig.js";
 
 async function sendDmAlert(client, guild, eventKey, title, details) {
   try {
-    const settings = await (await import("../config/guildConfig.js")).getGuildSettings(guild.id);
+    const settings = await getGuildSettings(guild.id);
     if (settings.dmNotificationsEnabled !== true || !settings.notificationUserId) return;
     if (settings.notificationEvents?.[eventKey] === false) return;
     const recipient = await client.users.fetch(settings.notificationUserId).catch(() => null);
@@ -14,7 +14,7 @@ async function sendDmAlert(client, guild, eventKey, title, details) {
       `Ereignis: **${title}**`,
       details,
       `Zeit: <t:${Math.floor(Date.now() / 1000)}:F>`,
-    ].filter(Boolean).join("\\n").slice(0, 1900);
+    ].filter(Boolean).join("\n").slice(0, 1900);
     await recipient.send({ content: message, allowedMentions: { parse: [] } }).catch(() => null);
   } catch (error) {
     console.error("VEXORA: DM-Sicherheitsmeldung fehlgeschlagen:", error.message);

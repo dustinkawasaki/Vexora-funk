@@ -14,6 +14,65 @@ h1{font-size:clamp(30px,4vw,42px);line-height:1.1;letter-spacing:-.035em;margin:
 .level-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.level-choice{display:block;cursor:pointer;min-width:0}.level-choice input{position:absolute;opacity:0;pointer-events:none}.level-choice span{display:grid;gap:5px;height:100%;padding:12px 10px;border:1px solid rgba(133,164,208,.25);border-radius:12px;background:rgba(7,15,27,.68);transition:.18s}.level-choice b{font-size:13px}.level-choice small{font-size:11px;line-height:1.35;color:var(--muted)}.level-choice.green input:checked+span{border-color:#52d6a0;background:rgba(42,143,99,.15);box-shadow:0 0 0 2px rgba(82,214,160,.12)}.level-choice.medium input:checked+span{border-color:#f3c879;background:rgba(153,111,39,.15);box-shadow:0 0 0 2px rgba(243,200,121,.12)}.level-choice.red input:checked+span{border-color:#ff8d9b;background:rgba(153,53,70,.15);box-shadow:0 0 0 2px rgba(255,141,155,.12)}
 .modulegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:18px}.modulecard{padding:18px;border:1px solid rgba(133,164,208,.17);border-radius:15px;background:linear-gradient(145deg,rgba(23,38,62,.9),rgba(12,22,38,.9));min-width:0}.modulecard p{margin:10px 0 0;color:var(--muted);font-size:13px}.modulehead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}.modulehead b{font-size:14px}.tag{display:inline-flex;align-items:center;padding:4px 8px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.03em;white-space:nowrap}.tag.live{color:#8ce5c0;background:rgba(48,158,112,.14);border:1px solid rgba(82,214,160,.25)}.tag.prep{color:#ffdda0;background:rgba(166,119,38,.13);border:1px solid rgba(243,200,121,.24)}
 @media(max-width:820px){.notify-grid{grid-template-columns:1fr}.modulegrid{grid-template-columns:1fr}.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid rgba(133,164,208,.13);padding:9px 12px;position:sticky;top:72px;z-index:8;background:rgba(10,17,30,.94);backdrop-filter:blur(16px)}.nav{display:flex;gap:5px;overflow-x:auto;position:static;min-width:0}.nav a{white-space:nowrap;padding:9px 11px;font-size:12px}.nav a.active{border-color:rgba(120,166,255,.22)}main{padding:24px 16px calc(28px + env(safe-area-inset-bottom))}.cards{grid-template-columns:1fr;gap:10px;margin:20px 0}.card{padding:17px}.section{padding:18px;margin:13px 0}.fieldgrid{grid-template-columns:1fr}header{height:64px;padding:0 14px}.layout{min-height:calc(100vh - 64px)}aside{top:64px}.savebar{position:static;align-items:flex-start;flex-direction:column}.savebar .actions{width:100%}.savebar .btn{flex:1}}@media(max-width:420px){header .btn{padding:8px 10px;font-size:12px}.brand{font-size:15px}.status{font-size:11px}.section{padding:15px}.switchrow{align-items:flex-start}.switchrow input{margin-top:3px}}
+
+/* VEXORA Control Center – premium responsive finish */
+:root{--accent:#8bb4ff;--accent2:#66e3d3;--panel-glass:rgba(15,27,46,.78)}
+body{background:radial-gradient(ellipse at 12% -8%,rgba(75,126,220,.25),transparent 40%),radial-gradient(ellipse at 100% 28%,rgba(55,186,172,.13),transparent 34%),linear-gradient(180deg,#080e1a 0%,#080d17 55%,#0a1220 100%);background-attachment:fixed}
+header{border-bottom-color:rgba(145,177,226,.2);box-shadow:0 10px 35px rgba(0,0,0,.18)}
+.brand{font-size:18px;letter-spacing:.19em}
+.layout{max-width:1680px}
+aside{background:rgba(8,15,27,.56);backdrop-filter:blur(16px)}
+.nav a{border-radius:13px}
+.nav a.active{box-shadow:inset 3px 0 0 var(--accent),0 8px 24px rgba(55,101,175,.12)}
+main{padding-top:clamp(28px,4vw,54px)}
+.card,.section{border-color:rgba(145,177,226,.19);background:linear-gradient(145deg,rgba(20,34,57,.94),rgba(12,22,38,.96));box-shadow:0 18px 48px rgba(0,0,0,.19),inset 0 1px 0 rgba(255,255,255,.025)}
+.card{transition:transform .2s,border-color .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);border-color:rgba(139,180,255,.4);box-shadow:0 22px 50px rgba(0,0,0,.24)}
+.section h2{display:flex;align-items:center;gap:9px}
+.section h2:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,rgba(139,180,255,.28),transparent);margin-left:8px}
+.field select,.field input{min-height:48px;border-color:rgba(128,157,200,.32);background:rgba(6,14,26,.88)}
+.btn{min-height:43px}
+.primary{background:linear-gradient(115deg,#91b8ff 0%,#6be1d2 100%)}
+.modulecard{background:linear-gradient(145deg,rgba(28,46,74,.72),rgba(12,22,38,.9));border-color:rgba(145,177,226,.19);transition:transform .18s,border-color .18s}
+.modulecard:hover{transform:translateY(-2px);border-color:rgba(139,180,255,.38)}
+.notify-option{transition:border-color .18s,background .18s}
+.notify-option:has(input:checked){border-color:rgba(103,218,191,.5);background:rgba(47,132,113,.12)}
+.savebar{border-color:rgba(145,177,226,.25);box-shadow:0 18px 50px rgba(0,0,0,.32)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:3px}
+@media(max-width:820px){
+ body{background-attachment:scroll}
+ header{height:64px;box-shadow:0 7px 22px rgba(0,0,0,.24)}
+ .layout{display:block}
+ aside{top:64px;padding:8px 10px}
+ .nav{gap:6px;scrollbar-width:none;padding-bottom:1px}
+ .nav::-webkit-scrollbar{display:none}
+ .nav a{min-height:40px;display:inline-flex;align-items:center;border-radius:999px;background:rgba(20,34,55,.7);border:1px solid rgba(145,177,226,.13)}
+ .nav a.active{box-shadow:inset 0 0 0 1px rgba(139,180,255,.18);background:linear-gradient(110deg,rgba(91,139,226,.24),rgba(77,191,181,.12))}
+ main{padding:22px 14px calc(34px + env(safe-area-inset-bottom))}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .card{padding:15px;min-width:0}
+ .metric{font-size:21px;overflow-wrap:anywhere}
+ .section{border-radius:16px;padding:17px}
+ .savebar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));background:rgba(7,14,25,.96);padding:12px;border-radius:14px;flex-direction:row;align-items:center}
+ .savebar .actions{width:auto;margin:0}
+ .savebar .btn{flex:initial}
+}
+@media(max-width:520px){
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .card small{font-size:11px}
+ .card .muted{font-size:11px}
+ .notify-grid,.modulegrid,.fieldgrid{grid-template-columns:1fr}
+ .notify-option{min-height:46px}
+ .level-picker{grid-template-columns:1fr}
+ .level-choice span{grid-template-columns:auto 1fr;align-items:center}
+ .level-choice small{font-size:11px}
+ .savebar{align-items:stretch;flex-direction:column}
+ .savebar .actions{width:100%}
+ .savebar .btn{flex:1}
+ header>div{gap:6px}
+ header .btn{min-height:38px;padding:7px 9px;font-size:11px}
+}
+@media(max-width:360px){.brand{font-size:13px;letter-spacing:.13em}main{padding-inline:10px}.section{padding:13px}.cards{gap:8px}}
 </style></head>
 <body>
 <header><a class="brand" href="./">VEXORA <span>BOT</span></a><div style="display:flex;gap:8px;align-items:center"><a class="btn primary" id="loginBtn" href="https://vexora-discord.dustinleon11.workers.dev/auth/login">Konto verbinden</a><a class="btn" href="./">Zur Website</a></div></header>

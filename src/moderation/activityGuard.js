@@ -108,8 +108,8 @@ export function attachActivityGuard(client) {
       guildMessageWindows.set(message.guildId, guildRecent);
 
       const uniqueAuthors = new Set(guildRecent.map(entry => entry.userId)).size;
-      const singleUserFlood = userRecent.length >= 12;
-      const serverFlood = guildRecent.length >= 30 && uniqueAuthors >= 3;
+      const singleUserFlood = userRecent.length >= 15;
+      const serverFlood = guildRecent.length >= 35 && uniqueAuthors >= 4;
       if (!singleUserFlood && !serverFlood) return;
 
       const settings = await getGuildSettings(message.guildId);

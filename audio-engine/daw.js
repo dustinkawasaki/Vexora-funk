@@ -29,7 +29,7 @@ function renderTimeline(){
  for(const t of tracks){
   const row=document.createElement("div");row.className="daw-time-row";
   const label=document.createElement("span");label.className="daw-time-label";label.textContent=t.name;row.append(label);
-  for(let b=0;b<4;b++){const clip=document.createElement("button");clip.type="button";clip.className="daw-clip"+((t.type==="audio"?!!document.getElementById("player")?.src:t.notes.some(n=>n.bar===b))?" active":"");clip.title=t.name+" · Takt "+(b+1);clip.addEventListener("click",()=>{$("dawBar").value=String(b);bar=b;renderGrid()});row.append(clip)}
+  for(let b=0;b<4;b++){const clip=document.createElement("button");clip.type="button";clip.className="daw-clip"+((t.type==="audio"?!!document.getElementById("player")?.src:t.notes.some(n=>n.bar===b))?" active":"")+(b===bar?" selected":"");clip.title=t.name+" · Takt "+(b+1);clip.addEventListener("click",()=>{$("dawBar").value=String(b);bar=b;renderGrid()});row.append(clip)}
   host.append(row);
  }
 }
@@ -43,7 +43,7 @@ function renderTracks(){
   row.append(dot,name,state);row.addEventListener("click",()=>selectTrack(t.id));host.append(row);
  }
 }
-function selectTrack(id){selected=id;const t=selectedTrack();$("dawSelectedName").textContent=t.name;$("dawSelectedType").textContent=t.type==="drums"?" · Step-Sequencer":t.type==="audio"?" · Audio-Spur":" · Piano Roll";$("dawInstrument").value=t.instrument;$("dawInstrument").disabled=t.type==="audio";$("dawVoiceOffsetWrap").hidden=t.type!=="audio"; $("dawVolume").value=Math.round(t.volume*100);$("dawVolumeValue").textContent=Math.round(t.volume*100)+"%";$("dawPan").value=Math.round(t.pan*100);$("dawPanValue").textContent=t.pan===0?"Mitte":t.pan<0?"L "+Math.round(-t.pan*100):"R "+Math.round(t.pan*100);$("dawMute").checked=t.muted;renderTracks();renderGrid()}
+function selectTrack(id){selected=id;const t=selectedTrack();$("dawSelectedName").textContent=t.name;$("dawSelectedType").textContent=t.type==="drums"?" · Step-Sequencer":t.type==="audio"?" · Audio-Spur":" · Piano Roll";$("dawInstrument").value=t.instrument;$("dawInstrument").disabled=t.type!=="melody";$("dawVoiceOffsetWrap").hidden=t.type!=="audio"; $("dawVolume").value=Math.round(t.volume*100);$("dawVolumeValue").textContent=Math.round(t.volume*100)+"%";$("dawPan").value=Math.round(t.pan*100);$("dawPanValue").textContent=t.pan===0?"Mitte":t.pan<0?"L "+Math.round(-t.pan*100):"R "+Math.round(t.pan*100);$("dawMute").checked=t.muted;renderTracks();renderGrid()}
 function renderGrid(){
  const t=selectedTrack(),host=$("dawGrid");host.replaceChildren();
  const grid=document.createElement("div");grid.className="daw-note-grid";

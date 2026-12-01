@@ -1,5 +1,6 @@
 import { VexoraAudioEngine } from "./engine.js";
 import { saveSong } from "./song-library.js";
+import "./daw.js";
 (()=> {
  const recordBtn=document.getElementById('recordButton'),stopBtn=document.getElementById('stop'),playBtn=document.getElementById('play'),downloadBtn=document.getElementById('download');
  const status=document.getElementById('status'),player=document.getElementById('player'),canvas=document.getElementById('visualizer'),ctx=canvas.getContext('2d');
@@ -203,14 +204,16 @@ import { saveSong } from "./song-library.js";
   generateSongBtn.disabled=true;createVocalSongBtn.disabled=true;sendSongBtn.disabled=true;
   try{
    await reserveSongGeneration();
-   songStatus.textContent=mode==="auto"?'VEXORA analysiert deine Stimme und sucht eine passende Tonart …':'VEXORA übernimmt deine Beat-Einstellungen …';
    const mode=window.__vexoraBeatMode||"auto";
+   songStatus.textContent=mode==="auto"?'VEXORA analysiert deine Stimme und sucht eine passende Tonart …':'VEXORA übernimmt deine Beat-Einstellungen …';
    const voiceInfo=mode==="auto"?await analyzeVoice(originalBlob):{key:Number(songKey.value),scale:document.getElementById('tuneScale').value||'minor',pitchClass:pitchClassName(Number(songKey.value)),samples:0};
    document.getElementById('tuneKey').value=String(voiceInfo.key);document.getElementById('tuneScale').value=voiceInfo.scale;
+   if(window.__vexoraDAWSettings?.tuneAmount!==undefined)tuneAmount.value=String(window.__vexoraDAWSettings.tuneAmount);
    tuneStatus.textContent='Erkannte musikalische Basis: '+voiceInfo.pitchClass+' '+(voiceInfo.scale==='major'?'Dur':'Moll')+'. Auto-Tune wird vorbereitet …';
    const tuned=await makeWav(originalBlob);
-   songStatus.textContent='Stimme wird korrigiert. VEXORA komponiert jetzt den passenden Beat …';
-   const beatBlob=await composeLocalBeat(voiceInfo);
+   songStatus.textContent='Stimme wird korrigiert. VEXORA bereitet deinen Beat vor …';
+   const beatBlob=window.__vexoraCustomBeatBlob||await composeLocalBeat(voiceInfo);
+   window.__vexoraCustomBeatBlob=null;window.__vexoraDAWSettings=null;
    songStatus.textContent='Gesang und Beat werden zu einer Songdatei gemischt …';
    generatedSongBlob=await mixVoiceAndBeat(tuned.blob,beatBlob);
    if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(generatedSongBlob);player.src=audioUrl;player.hidden=false;player.load();playBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type='audio/wav';sendSongBtn.disabled=false;
@@ -246,6 +249,7 @@ import { saveSong } from "./song-library.js";
    if(settings.bpm){songBpm.value=String(settings.bpm);songBpm.dispatchEvent(new Event('input'))}
    if(settings.key!==undefined){songKey.value=String(settings.key);document.getElementById('tuneKey').value=String(settings.key)}
    if(settings.scale){document.getElementById('tuneScale').value=settings.scale}
+   if(settings.tuneAmount!==undefined){tuneAmount.value=String(settings.tuneAmount);tuneAmountValue.textContent=String(settings.tuneAmount)+'%'}
    createVocalSongBtn.click();
   },
   clearSource(){
@@ -280,9 +284,28 @@ window.addEventListener("vexora:source-ready",e=>{readySource(e.detail?.name||"S
 $("wizardBpm").addEventListener("input",()=>{$("wizardBpmValue").textContent=$("wizardBpm").value+" BPM"});
 function startCreate(mode,settings={}){
  if(!window.VexoraStudio){$("wizardBeatStatus").textContent="Songstudio wird noch geladen. Bitte kurz warten.";return}
+ if(settings.tuneAmount!==undefined)window.__vexoraDAWSettings=settings;
  showStep("progress");progressBar.style.width="12%";progressText.textContent="VEXORA bereitet Stimme und Beat vor …";
  try{window.VexoraStudio.createSong(mode,settings)}catch(err){$("wizardBeatStatus").textContent=err.message;showStep("beat")}
 }
+$("wizardOpenDaw").addEventListener("click",()=>{
+ $("dawBpm").value=$("wizardBpm").value;
+ $("dawTuneKey").value=$("wizardKey").value;
+ $("dawTuneScale").value=$("wizardScale").value;
+ window.VexoraDAW?.open();
+});
+window.addEventListener("vexora:daw-close",()=>window.VexoraDAW?.close());
+window.addEventListener("vexora:daw-beat-ready",e=>{
+ const detail=e.detail||{};if(!(detail.blob instanceof Blob))return;
+ window.__vexoraCustomBeatBlob=detail.blob;window.__vexoraDAWSettings=detail.settings||{};
+ $("wizardBpm").value=String(detail.settings?.bpm||150);$("wizardBpmValue").textContent=$("wizardBpm").value+" BPM";
+ $("wizardKey").value=String(detail.settings?.key??0);$("wizardScale").value=detail.settings?.scale||"minor";
+ $("songBpm").value=$("wizardBpm").value;$("songBpm").dispatchEvent(new Event("input"));
+ $("songKey").value=String(detail.settings?.key??0);$("tuneKey").value=String(detail.settings?.key??0);
+ $("tuneScale").value=detail.settings?.scale||"minor";
+ $("tuneAmount").value=String(detail.settings?.tuneAmount??75);$("tuneAmountValue").textContent=$("tuneAmount").value+"%";
+ window.VexoraDAW?.close();startCreate("custom",{bpm:detail.settings?.bpm||150,key:detail.settings?.key??0,scale:detail.settings?.scale||"minor",tuneAmount:detail.settings?.tuneAmount??75});
+});
 $("wizardAuto").addEventListener("click",()=>startCreate("auto"));
 $("wizardCustom").addEventListener("click",()=>{$("customBeatSettings").hidden=false;$("wizardBeatStatus").textContent="Stelle deinen Beat ein und starte anschließend die Song-Erstellung."});
 $("wizardCreateCustom").addEventListener("click",()=>startCreate("custom",{style:$("wizardStyle").value,bpm:Number($("wizardBpm").value),key:Number($("wizardKey").value),scale:$("wizardScale").value}));

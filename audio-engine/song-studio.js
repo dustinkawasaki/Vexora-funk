@@ -149,14 +149,15 @@ import "./daw.js";
   let o=44;for(let i=0;i<frames;i++){for(const data of [left,right]){const x=Math.max(-1,Math.min(1,data[i]||0));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}}
   return new Blob([buffer],{type:'audio/wav'});
  }
- async function mixVoiceAndBeat(vocalBlob,beatBlob){
+ async function mixVoiceAndBeat(vocalBlob,beatBlob,settings={}){
   const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext,LiveAC=window.AudioContext||window.webkitAudioContext;
   if(!AC||!LiveAC)throw Error('Song-Mixing wird in diesem Browser nicht unterstützt.');
   const sr=22050,decode=async blob=>{const a=new LiveAC({sampleRate:sr});try{return await a.decodeAudioData(await blob.arrayBuffer())}finally{await a.close()}};
   const [vocal,beat]=await Promise.all([decode(vocalBlob),decode(beatBlob)]);
-  const offset=4*60/Number(songBpm.value)*4,voiceStart=Math.round(offset*sr);
+  const offset=Math.max(0,Math.min(16,Number(settings.vocalOffsetBars??4)))*4*60/Number(songBpm.value),voiceStart=Math.round(offset*sr);
   const frames=Math.max(beat.duration*sr,voiceStart+vocal.duration*sr),ctx=new AC(2,Math.ceil(frames),sr);
   const graph=VexoraAudioEngine.createStudioMixGraph(ctx,{bpm:Number(songBpm.value)});
+  graph.voiceInput.gain.value=settings.voiceMuted?0:Math.max(0,Math.min(1.5,Number(settings.voiceVolume??.94)));
   const beatSrc=ctx.createBufferSource(),beatBuf=ctx.createBuffer(1,Math.ceil(beat.duration*sr),sr),beatData=beatBuf.getChannelData(0),beatMono=beat.getChannelData(0);
   for(let i=0;i<beatData.length;i++){const p=i*beat.sampleRate/sr,lo=Math.floor(p),frac=p-lo;beatData[i]=(beatMono[lo]||0)*(1-frac)+(beatMono[Math.min(lo+1,beatMono.length-1)]||0)*frac}
   beatSrc.buffer=beatBuf;beatSrc.connect(graph.beatInput);beatSrc.start(0);
@@ -210,12 +211,14 @@ import "./daw.js";
    document.getElementById('tuneKey').value=String(voiceInfo.key);document.getElementById('tuneScale').value=voiceInfo.scale;
    if(window.__vexoraDAWSettings?.tuneAmount!==undefined)tuneAmount.value=String(window.__vexoraDAWSettings.tuneAmount);
    tuneStatus.textContent='Erkannte musikalische Basis: '+voiceInfo.pitchClass+' '+(voiceInfo.scale==='major'?'Dur':'Moll')+'. Auto-Tune wird vorbereitet …';
+   const dawSettings=window.__vexoraDAWSettings||{};
    const tuned=await makeWav(originalBlob);
    songStatus.textContent='Stimme wird korrigiert. VEXORA bereitet deinen Beat vor …';
    const beatBlob=window.__vexoraCustomBeatBlob||await composeLocalBeat(voiceInfo);
-   window.__vexoraCustomBeatBlob=null;window.__vexoraDAWSettings=null;
+   window.__vexoraCustomBeatBlob=null;
    songStatus.textContent='Gesang und Beat werden zu einer Songdatei gemischt …';
-   generatedSongBlob=await mixVoiceAndBeat(tuned.blob,beatBlob);
+   generatedSongBlob=await mixVoiceAndBeat(tuned.blob,beatBlob,dawSettings);
+   window.__vexoraDAWSettings=null;
    if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(generatedSongBlob);player.src=audioUrl;player.hidden=false;player.load();playBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type='audio/wav';sendSongBtn.disabled=false;
    songStatus.textContent='Fertig! '+voiceInfo.pitchClass+' '+(voiceInfo.scale==='major'?'Dur':'Moll')+' erkannt. Deine Auto-Tune-Stimme und der passende Beat sind in einer WAV-Datei gemischt. Du kannst sie anhören, speichern oder an Discord senden.';
    setStatus('VEXORA-Song mit korrigierter Stimme erstellt.');

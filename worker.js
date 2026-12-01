@@ -293,6 +293,62 @@ async function notifyVexoraDevelopers(env,content){
  const ids=String(env.BOT_DEVELOPER_IDS||env.VEXORA_DEVELOPER_IDS||"").split(",").map(x=>x.trim()).filter(validSnowflake);
  for(const id of ids)await dmUser(env,id,content+"\n\n-# VEXORA Bot",[]).catch(e=>console.log(JSON.stringify({event:"developer_dm_failed",user_id:id,message:String(e?.message||e).slice(0,120)})));
 }
+
+export class VexoraMusicQuota {
+  constructor(ctx, env) { this.ctx = ctx; }
+  async fetch(request) {
+    const url = new URL(request.url);
+    const day = new Date().toISOString().slice(0, 10);
+    let result;
+    await this.ctx.storage.transaction(async txn => {
+      const saved = await txn.get("daily") || { day, count: 0 };
+      const current = saved.day === day ? saved : { day, count: 0 };
+      if (url.pathname === "/consume") {
+        if (current.count >= 3) {
+          result = { ok: false, limit: 3, used: current.count, remaining: 0, day };
+          await txn.put("daily", current);
+          return;
+        }
+        current.count += 1;
+        await txn.put("daily", current);
+      }
+      result = { ok: true, limit: 3, used: current.count, remaining: Math.max(0, 3-current.count), day };
+    });
+    return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  }
+}
+async function musicQuotaApi(req, env, consume = false) {
+  const session = await openSession(req, env);
+  if (!session?.user?.id || !validSnowflake(session.user.id)) return apiJson(req, { error: "not_authenticated" }, 401);
+  if (!env.MUSIC_QUOTA) return apiJson(req, { error: "music_quota_not_configured" }, 503);
+  const id = env.MUSIC_QUOTA.idFromName("discord-user:" + session.user.id);
+  const stub = env.MUSIC_QUOTA.get(id);
+  const response = await stub.fetch("https://music-quota" + (consume ? "/consume" : "/status"), { method: "POST" });
+  const data = await response.json();
+  if (consume && !data.ok) return apiJson(req, { error: "daily_limit_reached", ...data }, 429);
+  return apiJson(req, data, 200);
+}
+
+async function directMessageMusicApi(req,env){
+ const session=await openSession(req,env);
+ if(!session?.user?.id||!validSnowflake(session.user.id))return apiJson(req,{error:"not_authenticated"},401);
+ if(!env.DISCORD_BOT_TOKEN)return apiJson(req,{error:"bot_not_configured"},503);
+ const declared=Number(req.headers.get("Content-Length")||0);
+ if(declared>9*1024*1024)return apiJson(req,{error:"file_too_large"},413);
+ let form;try{form=await req.formData()}catch{return apiJson(req,{error:"invalid_upload"},400)}
+ const file=form.get("file");
+ if(!(file instanceof File)||file.size<44||file.size>8*1024*1024)return apiJson(req,{error:"file_too_large_or_missing"},413);
+ if(file.type!=="audio/wav"||!String(file.name||"").toLowerCase().endsWith(".wav"))return apiJson(req,{error:"wav_only"},415);
+ const header=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ if(String.fromCharCode(...header.slice(0,4))!=="RIFF"||String.fromCharCode(...header.slice(8,12))!=="WAVE")return apiJson(req,{error:"invalid_wav"},415);
+ const channel=await discordApi(env,"/users/@me/channels","POST",{recipient_id:session.user.id});
+ const upload=new FormData();
+ upload.append("payload_json",JSON.stringify({content:"🎵 **Dein VEXORA-Beat ist fertig!** Die Datei wurde lokal komponiert und nur auf deinen ausdrücklichen Klick an dich gesendet.",allowed_mentions:{parse:[]}}));
+ upload.append("files[0]",file,"VEXORA-Beat.wav");
+ const sent=await fetch("https://discord.com/api/v10/channels/"+channel.id+"/messages",{method:"POST",headers:{Authorization:"Bot "+env.DISCORD_BOT_TOKEN},body:upload});
+ if(!sent.ok){const detail=(await sent.text()).slice(0,300);console.log(JSON.stringify({event:"music_dm_upload_failed",status:sent.status,detail}));return apiJson(req,{error:sent.status===413?"discord_upload_too_large":"discord_upload_failed"},502)}
+ return apiJson(req,{ok:true});
+}
 async function directMessageAiApi(req,env){
  if(!env.VEXORA_AI_BRIDGE_SECRET||req.headers.get("X-Vexora-Bridge-Secret")!==env.VEXORA_AI_BRIDGE_SECRET)return Response.json({error:"unauthorized"},{status:401});
  if(!env.AI||typeof env.AI.run!=="function")return Response.json({error:"ai_unavailable"},{status:503});
@@ -939,7 +995,7 @@ async function updateDeployApi(req,env,ctx){
  ctx.waitUntil(updateDeployNotification(env,event).catch(e=>console.log(JSON.stringify({event:"deploy_update_notice_failed",stage:event,message:String(e?.message||e).slice(0,160)}))));
  return Response.json({ok:true,queued:true},{status:202});
 }
-export default{async fetch(req,env,ctx){const u=new URL(req.url);if(req.method==="OPTIONS"&&u.pathname.startsWith("/api/"))return new Response(null,{status:204,headers:corsHeaders(req)});if(req.method==="GET"&&u.pathname==="/auth/login")return oauthLogin(req,env);if(req.method==="GET"&&u.pathname==="/auth/callback")return oauthCallback(req,env);if(req.method==="GET"&&u.pathname==="/api/me")return oauthApi(req,env,"me");if(req.method==="POST"&&u.pathname==="/api/ai/dm")return directMessageAiApi(req,env);if((req.method==="GET"||req.method==="POST")&&u.pathname==="/api/consent")return dashboardConsentApi(req,env);if(req.method==="GET"&&u.pathname==="/api/guilds")return oauthApi(req,env,"guilds");if(req.method==="GET"&&u.pathname==="/api/owner/members")return ownerMembersApi(req,env);if(req.method==="POST"&&u.pathname==="/api/owner/role")return ownerRoleApi(req,env);if((req.method==="GET"||req.method==="POST")&&u.pathname==="/api/owner/support-config")return ownerSupportConfigApi(req,env);if(req.method==="POST"&&u.pathname==="/api/moderation/classify")return moderationClassifyApi(req,env);if(req.method==="GET"&&u.pathname==="/api/channels")return guildChannelsApi(req,env);if(req.method==="GET"&&u.pathname==="/api/roles")return guildRolesApi(req,env);if((req.method==="GET"||req.method==="PUT")&&u.pathname==="/api/config")return guildConfigApi(req,env);if(req.method==="POST"&&u.pathname==="/auth/logout"){const h=new Headers(corsHeaders(req));h.append("Set-Cookie",clearCookie("__Host-vexora_session"));return new Response(null,{status:204,headers:h})}if(req.method==="POST"&&u.pathname==="/internal/update/notify")return updateDeployApi(req,env,ctx);if(req.method==="GET"&&u.pathname==="/health")return Response.json({ok:true,service:"vexora-discord",publicKey:!!env.DISCORD_PUBLIC_KEY,botToken:!!env.DISCORD_BOT_TOKEN,supabase:!!(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY),developer:!!env.BOT_DEVELOPER_IDS});if(req.method==="POST"&&u.pathname==="/setup/register"){if(!env.SETUP_SECRET||req.headers.get("X-Setup-Secret")!==env.SETUP_SECRET)return new Response("Forbidden",{status:403});if(!env.DISCORD_BOT_TOKEN||!env.DISCORD_APPLICATION_ID)return Response.json({error:"DISCORD_BOT_TOKEN oder DISCORD_APPLICATION_ID fehlt"},{status:503});try{return Response.json({ok:true,...await registerDiscordCommands(env)})}
+export default{async fetch(req,env,ctx){const u=new URL(req.url);if(req.method==="OPTIONS"&&u.pathname.startsWith("/api/"))return new Response(null,{status:204,headers:corsHeaders(req)});if(req.method==="GET"&&u.pathname==="/auth/login")return oauthLogin(req,env);if(req.method==="GET"&&u.pathname==="/auth/callback")return oauthCallback(req,env);if(req.method==="GET"&&u.pathname==="/api/me")return oauthApi(req,env,"me");if(req.method==="POST"&&u.pathname==="/api/ai/dm")return directMessageAiApi(req,env);if(req.method==="GET"&&u.pathname==="/api/music/quota")return musicQuotaApi(req,env,false);if(req.method==="POST"&&u.pathname==="/api/music/quota/consume")return musicQuotaApi(req,env,true);if(req.method==="POST"&&u.pathname==="/api/music/send")return directMessageMusicApi(req,env);if((req.method==="GET"||req.method==="POST")&&u.pathname==="/api/consent")return dashboardConsentApi(req,env);if(req.method==="GET"&&u.pathname==="/api/guilds")return oauthApi(req,env,"guilds");if(req.method==="GET"&&u.pathname==="/api/owner/members")return ownerMembersApi(req,env);if(req.method==="POST"&&u.pathname==="/api/owner/role")return ownerRoleApi(req,env);if((req.method==="GET"||req.method==="POST")&&u.pathname==="/api/owner/support-config")return ownerSupportConfigApi(req,env);if(req.method==="POST"&&u.pathname==="/api/moderation/classify")return moderationClassifyApi(req,env);if(req.method==="GET"&&u.pathname==="/api/channels")return guildChannelsApi(req,env);if(req.method==="GET"&&u.pathname==="/api/roles")return guildRolesApi(req,env);if((req.method==="GET"||req.method==="PUT")&&u.pathname==="/api/config")return guildConfigApi(req,env);if(req.method==="POST"&&u.pathname==="/auth/logout"){const h=new Headers(corsHeaders(req));h.append("Set-Cookie",clearCookie("__Host-vexora_session"));return new Response(null,{status:204,headers:h})}if(req.method==="POST"&&u.pathname==="/internal/update/notify")return updateDeployApi(req,env,ctx);if(req.method==="GET"&&u.pathname==="/health")return Response.json({ok:true,service:"vexora-discord",publicKey:!!env.DISCORD_PUBLIC_KEY,botToken:!!env.DISCORD_BOT_TOKEN,supabase:!!(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY),developer:!!env.BOT_DEVELOPER_IDS});if(req.method==="POST"&&u.pathname==="/setup/register"){if(!env.SETUP_SECRET||req.headers.get("X-Setup-Secret")!==env.SETUP_SECRET)return new Response("Forbidden",{status:403});if(!env.DISCORD_BOT_TOKEN||!env.DISCORD_APPLICATION_ID)return Response.json({error:"DISCORD_BOT_TOKEN oder DISCORD_APPLICATION_ID fehlt"},{status:503});try{return Response.json({ok:true,...await registerDiscordCommands(env)})}
 catch(e){return Response.json({error:e.message},{status:502})}}if(req.method!=="POST"||u.pathname!=="/interactions")return Response.json({error:"Not found"},{status:404});const body=await req.text();if(!await verify(req,body,env.DISCORD_PUBLIC_KEY))return new Response("Invalid Discord signature",{status:401});let i;try{i=JSON.parse(body)}catch{return new Response("Invalid JSON",{status:400})}if(i.type!==1){if(!validSnowflake(i.id))return new Response("Invalid interaction ID",{status:400});try{if(!await claimDiscordInteraction(env,i.id))return Response.json(reply("Diese Discord-Interaktion wurde bereits verarbeitet."))}catch(e){console.log(JSON.stringify({event:"interaction_replay_protection_failed",message:String(e?.message||e).slice(0,160)}));return new Response("Interaction protection unavailable",{status:503})}}if((i.type===2&&["setup","einstellen","feuern","befördern","degradieren","ausbildung-bestanden"].includes(i.data?.name))||(i.type===5&&i.data?.custom_id==="vxs:create")){ctx.waitUntil((async()=>{try{const result=await handle(i,env,ctx);if(result?.type===4&&result.data){const follow=await fetch("https://discord.com/api/v10/webhooks/"+env.DISCORD_APPLICATION_ID+"/"+i.token,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(result.data)});if(!follow.ok)console.log(JSON.stringify({event:"deferred_command_followup_failed",command:i.data.name,status:follow.status}))}}
 catch(e){console.log(JSON.stringify({event:"deferred_command_failed",command:i.data?.name,message:String(e?.message||e).slice(0,180)}));await fetch("https://discord.com/api/v10/webhooks/"+env.DISCORD_APPLICATION_ID+"/"+i.token,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({content:"Der Befehl konnte gerade nicht abgeschlossen werden. Bitte versuche es erneut.",flags:64})}).catch(()=>null)}})());return Response.json(i.type===5?{type:5,data:{flags:64}}:{type:5})}return Response.json(await handle(i,env,ctx))},async scheduled(controller,env){if(controller.cron==="* * * * *"){try{await pollAuditLogNotifications(env)}catch(e){console.log(JSON.stringify({event:"audit_notification_poll_failed",message:String(e?.message||e).slice(0,180)}))}}if(controller.cron==="0 9 * * SUN"){try{await pollWeeklyBackups(env)}catch(e){console.log(JSON.stringify({event:"weekly_backup_poll_failed",message:String(e?.message||e).slice(0,180)}))}}if(controller.cron==="*/5 * * * *"){try{const result=await registerDiscordCommands(env);console.log(JSON.stringify({event:"command_registration",ok:true,...result}))}
 catch(e){console.log(JSON.stringify({event:"command_registration",ok:false,message:e.message}))}try{await pruneInteractionReplayCache(env)}catch(e){console.log(JSON.stringify({event:"interaction_replay_cache_cleanup_failed",message:String(e?.message||e).slice(0,160)}))}}}};

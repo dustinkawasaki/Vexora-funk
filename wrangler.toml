@@ -8,3 +8,11 @@ ai = { binding = "AI" }
 
 [triggers]
 crons = ["* * * * *", "*/5 * * * *", "0 9 * * SUN"]
+
+[[durable_objects.bindings]]
+name = "MUSIC_QUOTA"
+class_name = "VexoraMusicQuota"
+
+[[migrations]]
+tag = "vexora-music-quota-v1"
+new_sqlite_classes = ["VexoraMusicQuota"]

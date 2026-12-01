@@ -51,7 +51,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <label for="tuneAmount">Grundstärke <strong id="tuneAmountValue">75%</strong></label>
 <input id="tuneAmount" type="range" min="0" max="100" value="75" style="width:100%;accent-color:#58d4c3">
 <label style="display:flex;gap:9px;align-items:center;margin:14px 0"><input id="autoDirector" type="checkbox" checked> <strong>VEXORA Auto-Director – Stärke automatisch variieren</strong></label>
-<div class="hint">Auto-Director: sanfter bei Übergängen, stärker bei gehaltenen Tönen. In stabilen Passagen kann er bewusst einen markanten, überzeichneten Effekt setzen. Die Analyse läuft lokal im Browser – das ist noch keine echte KI im Cloudflare Worker. Diese erste DSP-Version ist experimentell und kann hörbare Artefakte erzeugen.</div>
+<div class="hint">Auto-Director erkennt jetzt auch länger gezogene Silben und gehaltene Vokale: Nach einer stabilen Tonhöhe über einen kurzen Zeitraum darf die Korrektur deutlich stärker werden. Bei schnellen Silben und Tonwechseln bleibt sie zurückhaltender. Die Analyse läuft lokal im Browser – das ist noch keine echte KI im Cloudflare Worker. Diese erste DSP-Version ist experimentell und kann hörbare Artefakte erzeugen.</div>
 <div class="controls" style="margin-top:14px"><button class="btn" id="applyTune" disabled>✨ Auto-Tune anwenden</button><button class="btn secondary" id="restoreOriginal" disabled>Original wiederherstellen</button></div>
 <div class="status" id="tuneStatus" role="status">Erstelle zuerst eine Aufnahme.</div>
 </div>
@@ -110,17 +110,25 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
      const mono=new Float32Array(length);for(let i=0;i<length;i++){for(let c=0;c<channels;c++)mono[i]+=src[c][i]/channels}
      const out=Array.from({length:channels},()=>new Float32Array(length));
      const weight=new Float32Array(length),grain=2048,hop=512,key=Number(document.getElementById('tuneKey').value),scale=document.getElementById('tuneScale').value,baseStrength=Number(tuneAmount.value)/100,auto=document.getElementById('autoDirector').checked;
-     let previous=null,stable=0,overdriveFrames=0;
+     let previous=null,stable=0,sustainedFrames=0,overdriveFrames=0,sustainedSections=0,inSustain=false;
      for(let pos=0;pos<length;pos+=hop){
        const midi=detectPitch(mono,Math.max(0,pos+Math.floor(grain/2)-512),sr);
        let ratio=1;
        if(midi!==null){
          const target=nearestScaleMidi(midi,key,scale),difference=target-midi;
-         if(previous!==null&&Math.abs(midi-previous)<0.45)stable++;else stable=0;
+         if(previous!==null&&Math.abs(midi-previous)<0.9){stable++;sustainedFrames++}else{stable=0;sustainedFrames=1;inSustain=false}
          let strength=baseStrength;
-         if(auto){if(stable>5){strength=Math.min(1.28,baseStrength*1.22);overdriveFrames++}else if(stable<2)strength=baseStrength*0.62;else strength=baseStrength*0.86}
+         const sustainThreshold=Math.max(8,Math.round((sr/hop)*0.32));
+         if(auto){
+           if(sustainedFrames>=sustainThreshold){
+             strength=Math.min(1.65,baseStrength*1.55);
+             if(!inSustain){sustainedSections++;inSustain=true}
+             overdriveFrames++;
+           }else if(stable<2){strength=baseStrength*0.58}
+           else{strength=baseStrength*0.82}
+         }
          ratio=Math.pow(2,(difference*strength)/12);previous=midi;
-       }else{previous=null;stable=0}
+       }else{previous=null;stable=0;sustainedFrames=0;inSustain=false}
        for(let i=0;i<grain&&pos+i<length;i++){
          const sourcePos=pos+(i-grain/2)*ratio+grain/2;
          const lo=Math.floor(sourcePos),frac=sourcePos-lo;if(lo<0||lo+1>=length)continue;
@@ -135,13 +143,13 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
      const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};
      write(0,'RIFF');view.setUint32(4,bytes-8,true);write(8,'WAVE');write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sr,true);view.setUint32(28,sr*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,bytes-44,true);
      let offset=44;for(let i=0;i<length;i++)for(let c=0;c<channels;c++){const s=Math.max(-1,Math.min(1,out[c][i]));view.setInt16(offset,s<0?s*32768:s*32767,true);offset+=2}
-     return {blob:new Blob([buffer],{type:'audio/wav'}),overdriveFrames};
+     return {blob:new Blob([buffer],{type:'audio/wav'}),overdriveFrames,sustainedSections};
    }finally{ac.close()}
  }
  tuneAmount.addEventListener('input',()=>tuneAmountValue.textContent=tuneAmount.value+'%');
  applyTuneBtn.addEventListener('click',async()=>{
    if(!originalBlob)return;applyTuneBtn.disabled=true;restoreBtn.disabled=true;tuneStatus.textContent='VEXORA startet die Tonhöhenanalyse …';
-   try{const result=await makeWav(originalBlob);if(audioUrl&&audioUrl!==originalUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(result.blob);player.src=audioUrl;player.load();restoreBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type='audio/wav';tuneStatus.textContent='Fertig! Adaptive Auto-Tune-Korrektur angewendet. '+(result.overdriveFrames?'Markante gehaltene Passagen: '+result.overdriveFrames:'');setStatus('Auto-Tune-Version ist bereit.')}
+   try{const result=await makeWav(originalBlob);if(audioUrl&&audioUrl!==originalUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(result.blob);player.src=audioUrl;player.load();restoreBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type='audio/wav';tuneStatus.textContent='Fertig! Adaptive Auto-Tune-Korrektur angewendet. '+(result.overdriveFrames?'Erkannte langgezogene Stellen: '+result.sustainedSections+' · stärkere Korrektur in diesen Passagen.');setStatus('Auto-Tune-Version ist bereit.')}
    catch(e){tuneStatus.textContent='Auto-Tune fehlgeschlagen: '+(e.message||'Unbekannter Fehler')}
    finally{applyTuneBtn.disabled=false}
  });

@@ -158,6 +158,7 @@ import "./daw.js";
   const frames=Math.max(beat.duration*sr,voiceStart+vocal.duration*sr),ctx=new AC(2,Math.ceil(frames),sr);
   const graph=VexoraAudioEngine.createStudioMixGraph(ctx,{bpm:Number(songBpm.value)});
   graph.voiceInput.gain.value=settings.voiceMuted?0:Math.max(0,Math.min(1.5,Number(settings.voiceVolume??.94)));
+  if(graph.voicePan)graph.voicePan.pan.value=Math.max(-1,Math.min(1,Number(settings.voicePan??0)));
   const beatSrc=ctx.createBufferSource(),beatBuf=ctx.createBuffer(1,Math.ceil(beat.duration*sr),sr),beatData=beatBuf.getChannelData(0),beatMono=beat.getChannelData(0);
   for(let i=0;i<beatData.length;i++){const p=i*beat.sampleRate/sr,lo=Math.floor(p),frac=p-lo;beatData[i]=(beatMono[lo]||0)*(1-frac)+(beatMono[Math.min(lo+1,beatMono.length-1)]||0)*frac}
   beatSrc.buffer=beatBuf;beatSrc.connect(graph.beatInput);beatSrc.start(0);

@@ -771,7 +771,7 @@ catch(e){console.log(JSON.stringify({event:"bank_open_failed",message:e.message}
   }
   if(action==="keep"){
    if(parts[3]&&parts[3]!=="0"){const settings=await guildSettings(env,gid);if(settings.securityLockouts?.[parts[3]]){settings.securityLockouts[parts[3]].decision="keep";await saveGuildSettings(env,gid,settings,uid)}}
-   return{type:7,data:{content:"Die aktuelle Sicherheitsmaßnahme bleibt bestehen. Du kannst den Admin später über die Freigabe-Schaltfläche wieder freigeben.",components:[],allowed_mentions:{parse:[]}}};
+   return{type:7,data:{content:"Die Rechte der betroffenen Person bleiben vorübergehend pausiert. Du kannst sie später über die Freigabe-Schaltfläche wiederherstellen.",components:[],allowed_mentions:{parse:[]}}};
   }
   if(action==="unlockserver"){
    const settings=await guildSettings(env,gid),state=settings.serverLockdown;if(!state?.active)return reply("Für diesen Server ist keine aktive VEXORA-Schreibsperre gespeichert.");

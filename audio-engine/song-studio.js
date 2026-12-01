@@ -156,7 +156,7 @@ import "./daw.js";
   const [vocal,beat]=await Promise.all([decode(vocalBlob),decode(beatBlob)]);
   const offset=Math.max(0,Math.min(16,Number(settings.vocalOffsetBars??4)))*4*60/Number(songBpm.value),voiceStart=Math.round(offset*sr);
   const frames=Math.max(beat.duration*sr,voiceStart+vocal.duration*sr),ctx=new AC(2,Math.ceil(frames),sr);
-  const graph=VexoraAudioEngine.createStudioMixGraph(ctx,{bpm:Number(songBpm.value)});
+  const graph=VexoraAudioEngine.createStudioMixGraph(ctx,{bpm:Number(songBpm.value),musicStyle:settings.style||songStyle.value,vocalStyle:settings.vocalStyle||"auto",autoVocal:settings.autoVocal!==false});
   graph.voiceInput.gain.value=settings.voiceMuted?0:Math.max(0,Math.min(1.5,Number(settings.voiceVolume??.94)));
   if(graph.voicePan)graph.voicePan.pan.value=Math.max(-1,Math.min(1,Number(settings.voicePan??0)));
   const beatSrc=ctx.createBufferSource(),beatBuf=ctx.createBuffer(1,Math.ceil(beat.duration*sr),sr),beatData=beatBuf.getChannelData(0),beatMono=beat.getChannelData(0);
@@ -293,7 +293,8 @@ function startCreate(mode,settings={}){
  try{window.VexoraStudio.createSong(mode,settings)}catch(err){$("wizardBeatStatus").textContent=err.message;showStep("beat")}
 }
 $("wizardOpenDaw").addEventListener("click",()=>{
- $("dawBpm").value=$("wizardBpm").value;
+ window.__vexoraSelectedMusicStyle=$("wizardStyle").value;
+ $("dawBpm").value=$("wizardBpm").value;$("dawBpm").dispatchEvent(new Event("change"));
  $("dawTuneKey").value=$("wizardKey").value;
  $("dawTuneScale").value=$("wizardScale").value;
  window.VexoraDAW?.open();
@@ -308,7 +309,7 @@ window.addEventListener("vexora:daw-beat-ready",e=>{
  $("songKey").value=String(detail.settings?.key??0);$("tuneKey").value=String(detail.settings?.key??0);
  $("tuneScale").value=detail.settings?.scale||"minor";
  $("tuneAmount").value=String(detail.settings?.tuneAmount??75);$("tuneAmountValue").textContent=$("tuneAmount").value+"%";
- window.VexoraDAW?.close();startCreate("custom",{bpm:detail.settings?.bpm||150,key:detail.settings?.key??0,scale:detail.settings?.scale||"minor",tuneAmount:detail.settings?.tuneAmount??75});
+ window.VexoraDAW?.close();startCreate("custom",{style:detail.settings?.style||window.__vexoraSelectedMusicStyle||"hardtek",bpm:detail.settings?.bpm||150,key:detail.settings?.key??0,scale:detail.settings?.scale||"minor",tuneAmount:detail.settings?.tuneAmount??75,vocalStyle:detail.settings?.vocalStyle||"auto",autoVocal:detail.settings?.autoVocal!==false});
 });
 $("wizardAuto").addEventListener("click",()=>startCreate("auto"));
 $("wizardCustom").addEventListener("click",()=>{$("customBeatSettings").hidden=false;$("wizardBeatStatus").textContent="Stelle deinen Beat ein und starte anschließend die Song-Erstellung."});

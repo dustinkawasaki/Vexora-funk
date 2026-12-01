@@ -29,7 +29,7 @@ async function lockServerTextChannels(guild, settings, cause, details) {
   const channels = await guild.channels.fetch().catch(() => null);
   if (!channels) throw new Error("Kanalliste konnte nicht geladen werden.");
   const textChannels = [...channels.values()].filter(channel =>
-    channel && !channel.isThread?.() && channel.isTextBased?.() && channel.permissionOverwrites
+    channel && [0, 5, 15, 16].includes(channel.type) && channel.permissionOverwrites
   );
   const snapshots = textChannels.map(channel => {
     const overwrite = channel.permissionOverwrites.cache.get(guild.id);

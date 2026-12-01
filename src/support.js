@@ -20,6 +20,15 @@ async function db(path, options = {}) {
   if (!response.ok) throw new Error("Support-Datenbankfehler (" + response.status + "): " + raw.slice(0,180));
   return raw ? JSON.parse(raw) : [];
 }
+async function claimSupportCooldown(guildId, userId) {
+  const response = await fetch(new URL("/rest/v1/rpc/vexora_claim_support_cooldown", dbUrl()), {
+    method: "POST",
+    headers: { apikey: dbKey(), Authorization: "Bearer " + dbKey(), "Content-Type": "application/json" },
+    body: JSON.stringify({ p_guild_id: guildId, p_user_id: userId, p_cooldown_seconds: 60 })
+  });
+  if (!response.ok) throw new Error("Support-Schutz konnte nicht geprüft werden (" + response.status + ").");
+  return await response.json() === true;
+}
 async function botRole(userId) {
   const rows = await db("vexora_bot_users", { params: { user_id: "eq." + userId, select: "bot_role,global_banned" } });
   const row = rows[0];
@@ -83,6 +92,7 @@ async function makeTicket(interaction, values) {
   if (!staffChannelId) return ephemeral(interaction, "Das globale Support-System ist noch nicht eingerichtet. Der Owner muss zuerst einen Staff-Kanal im Dashboard auswählen.");
   const staffChannel = await guild.channels.fetch(staffChannelId).catch(() => null);
   if (!staffChannel?.isTextBased()) return ephemeral(interaction, "Der eingestellte Staff-Kanal wurde nicht gefunden. Bitte informiere den Owner.");
+  if (!await claimSupportCooldown(guild.id, interaction.user.id)) return ephemeral(interaction, "Du hast gerade einen Supportfall erstellt. Bitte warte 60 Sekunden, bevor du einen weiteren öffnest.");
   const category = await guild.channels.create({ name: "support-" + interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g,"").slice(0,18) + "-" + Date.now().toString().slice(-4), type: ChannelType.GuildText, reason: "VEXORA Supportfall von " + interaction.user.tag });
   await setTicketAccess(category, guild, interaction.user.id, null);
   const rows = await db("vexora_support_cases", { method: "POST", body: {

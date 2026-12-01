@@ -24,7 +24,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <p>Nimm deine Stimme direkt hier auf. Die Aufnahme bleibt in dieser ersten Version auf deinem Gerät – es wird nichts automatisch hochgeladen.</p>
 <div class="grid">
 <section class="panel">
-<h2>🎙️ Sprachaufnahme</h2><p>Erlaube den Mikrofonzugriff und starte deine Aufnahme.</p>
+<h2 id="record">🎙️ Sprachaufnahme</h2><p>Erlaube den Mikrofonzugriff und starte deine Aufnahme.</p>
 <div class="wave"><canvas id="visualizer" aria-label="Audio-Wellenanzeige"></canvas></div>
 <div class="status" id="status" role="status">Bereit – noch keine Aufnahme gestartet.</div>
 <div class="controls">
@@ -38,7 +38,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <input id="playbackVolume" type="range" min="0" max="100" value="100" step="1" aria-label="Wiedergabe-Lautstärke" style="width:100%;accent-color:#58d4c3;cursor:pointer">
 <div class="hint">Hinweis: Mikrofonzugriff funktioniert nur über HTTPS oder localhost. Beende die Aufnahme, bevor du die Seite verlässt.</div>
 <div class="feature" style="margin-top:22px">
-<h2>🎚️ VEXORA Auto-Tune</h2>
+<h2 id="autotune">🎚️ VEXORA Auto-Tune</h2>
 <p>Die lokale Auto-Director-Funktion analysiert deine Stimme und passt die Korrektur je nach Tonabschnitt an.</p>
 <label for="tuneKey">Tonart</label>
 <select id="tuneKey" style="display:block;width:100%;margin:7px 0 14px;padding:11px;border-radius:9px;background:#0b1729;color:#edf4ff;border:1px solid #334b6b">

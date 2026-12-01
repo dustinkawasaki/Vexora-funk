@@ -13,16 +13,16 @@ const instruments=["Kit","Sub Bass","Reese Bass","Warm Synth","Rave Lead","Piano
 let selected="drums",bar=0,bpm=150,previewUrl=null,latestBlob=null,previewAudio=$("dawPreview");
 function note(track,b,s,pitch,len=1,velocity=.8){return {bar:b,step:s,pitch,len,velocity}}
 function addDefaultPatterns(){
+ const drums=tracks.find(t=>t.id==="drums"),bass=tracks.find(t=>t.id==="bass"),chords=tracks.find(t=>t.id==="chords"),lead=tracks.find(t=>t.id==="lead");
  for(let b=0;b<4;b++){
-  [0,4,8,12].forEach(s=>tracks[0].notes.push(note(tracks[0],b,s,36,1,.95)));
-  [4,12].forEach(s=>tracks[0].notes.push(note(tracks[0],b,s,38,1,.7)));
-  for(let s=0;s<16;s+=2)tracks[0].notes.push(note(tracks[0],b,s,42,1,.32));
-  for(let s=0;s<16;s+=4)tracks[1].notes.push(note(tracks[1],b,s,36,3,.8));
-  [0,8].forEach(s=>[60,64,67].forEach(p=>tracks[2].notes.push(note(tracks[2],b,s,p,4,.45))));
-  [2,6,10,14].forEach((s,i)=>tracks[3].notes.push(note(tracks[3],b,s,[72,76,79,76][i],2,.58)));
+  [0,4,8,12].forEach(s=>drums.notes.push(note(drums,b,s,36,1,.95)));
+  [4,12].forEach(s=>drums.notes.push(note(drums,b,s,38,1,.7)));
+  for(let s=0;s<16;s+=2)drums.notes.push(note(drums,b,s,42,1,.32));
+  for(let s=0;s<16;s+=4)bass.notes.push(note(bass,b,s,36,3,.8));
+  [0,8].forEach(s=>[60,64,67].forEach(p=>chords.notes.push(note(chords,b,s,p,4,.45))));
+  [2,6,10,14].forEach((s,i)=>lead.notes.push(note(lead,b,s,[72,76,79,76][i],2,.58)));
  }
 }
-addDefaultPatterns();
 function selectedTrack(){return tracks.find(t=>t.id===selected)}
 function renderTimeline(){
  const host=$("dawTimeline");host.replaceChildren();

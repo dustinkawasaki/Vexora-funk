@@ -5,7 +5,6 @@ const messageWindows = new Map();
 const guildMessageWindows = new Map();
 const joinWindows = new Map();
 const alertCooldowns = new Map();
-const LOCK_PERMISSIONS = ["SendMessages", "SendMessagesInThreads", "CreatePublicThreads", "CreatePrivateThreads"];
 
 async function alert(guild, env, title, description) {
   const channelId = env.LOG_CHANNEL_ID;
@@ -72,6 +71,7 @@ async function lockServerTextChannels(guild, settings, cause, details) {
   if (locked === 0) delete settings.serverLockdown;
   await saveGuildSettings(guild.id, settings, guild.ownerId);
 
+  let ownerNotified = false;
   const owner = await guild.fetchOwner().catch(() => null);
   if (owner) {
     const message = [
@@ -87,9 +87,10 @@ async function lockServerTextChannels(guild, settings, cause, details) {
       locked > 0 ? "**Nur du als Serverbesitzer kannst die Sperre über die Schaltfläche wieder aufheben.**" : "",
     ].filter(Boolean).join("\n");
     await owner.send({ content: message.slice(0, 1900), components: locked > 0 ? lockdownButtons(guild.id) : [], allowedMentions: { parse: [] } })
+      .then(() => { ownerNotified = true; })
       .catch(error => console.error("VEXORA: Besitzer-DM zur Schutzmaßnahme fehlgeschlagen:", error.message));
   }
-  return { locked, total: textChannels.length, alreadyActive: false };
+  return { locked, total: textChannels.length, ownerNotified, alreadyActive: false };
 }
 
 export function attachActivityGuard(client) {
@@ -124,7 +125,7 @@ export function attachActivityGuard(client) {
         ? `Ein Konto hat ${userRecent.length} Nachrichten in 5 Sekunden gesendet (Mitglied-ID: ${message.author.id}).`
         : `${guildRecent.length} Nachrichten von ${uniqueAuthors} Konten in 5 Sekunden erkannt.`;
       const result = await lockServerTextChannels(message.guild, settings, "Nachrichten-Spam", detail);
-      await alert(message.guild, env, "VEXORA – Spam-Notfallsperre", `${detail}\nSchreibsperre: ${result.locked ?? 0} Kanäle. Serverbesitzer wurde per DM benachrichtigt.`);
+      await alert(message.guild, env, "VEXORA – Spam-Notfallsperre", `${detail}\nSchreibsperre: ${result.locked ?? 0} Kanäle. Besitzer-DM: ${result.ownerNotified ? "gesendet" : "nicht zugestellt"}.`);
     } catch (error) {
       console.error("VEXORA: Spam-Schutz fehlgeschlagen:", error.message);
     }

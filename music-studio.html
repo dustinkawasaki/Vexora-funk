@@ -51,7 +51,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <label for="tuneAmount">Grundstärke <strong id="tuneAmountValue">75%</strong></label>
 <input id="tuneAmount" type="range" min="0" max="100" value="75" style="width:100%;accent-color:#58d4c3">
 <label style="display:flex;gap:9px;align-items:center;margin:14px 0"><input id="autoDirector" type="checkbox" checked> <strong>VEXORA Auto-Director – Stärke automatisch variieren</strong></label>
-<div class="hint">Auto-Director: sanfter bei Übergängen, stärker bei gehaltenen Tönen. In stabilen Passagen kann er bewusst einen markanten, überzeichneten Effekt setzen.</div>
+<div class="hint">Auto-Director: sanfter bei Übergängen, stärker bei gehaltenen Tönen. In stabilen Passagen kann er bewusst einen markanten, überzeichneten Effekt setzen. Die Analyse läuft lokal im Browser – das ist noch keine echte KI im Cloudflare Worker. Diese erste DSP-Version ist experimentell und kann hörbare Artefakte erzeugen.</div>
 <div class="controls" style="margin-top:14px"><button class="btn" id="applyTune" disabled>✨ Auto-Tune anwenden</button><button class="btn secondary" id="restoreOriginal" disabled>Original wiederherstellen</button></div>
 <div class="status" id="tuneStatus" role="status">Erstelle zuerst eine Aufnahme.</div>
 </div>

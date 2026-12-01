@@ -60,10 +60,29 @@ async function notifyDevelopersAboutGuild(guild) {
   }
 }
 
+const MUSIC_STUDIO_URL = "https://dustinkawasaki.github.io/Vexora-funk/music-studio.html";
+function isSongRequest(text) {
+  return /(?:^|\b)(?:erstelle|mach|mache|baue)\s+(?:mir\s+)?(?:einen?\s+)?song|song\s+(?:erstellen|machen|produzieren)|musikstudio/i.test(text);
+}
+async function sendSongMenu(target, ephemeral = false) {
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setLabel("Eigene Stimme aufnehmen").setStyle(ButtonStyle.Link).setURL(MUSIC_STUDIO_URL + "#record"),
+    new ButtonBuilder().setLabel("Auto-Tune öffnen").setStyle(ButtonStyle.Link).setURL(MUSIC_STUDIO_URL + "#autotune")
+  );
+  const payload = {
+    content: "🎵 **VEXORA Musikstudio**\nWähle deinen nächsten Schritt. Deine eigene Stimme wird lokal im Browser aufgenommen; es wird keine fremde Stimme geklont. Auto-Tune und Aufnahme kannst du im Studio ausprobieren. Ein vollständiger Beat-/Song-Generator ist noch in Entwicklung.",
+    components: [row],
+    allowedMentions: { parse: [] }
+  };
+  if (ephemeral) return target.reply({ ...payload, flags: MessageFlags.Ephemeral });
+  return target.send(payload);
+}
+
 async function answerDirectMessage(message) {
   if (message.author.bot || message.guild || message.channel.type !== 1) return;
   const question = String(message.content || "").trim();
   if (!question) return;
+  if (isSongRequest(question)) { await sendSongMenu(message.channel); return; }
   const last = aiDmCooldown.get(message.author.id) || 0;
   if (Date.now() - last < 2500) return;
   aiDmCooldown.set(message.author.id, Date.now());
@@ -249,6 +268,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isButton() && await handleModerationButton(interaction)) return;
     if (!interaction.isChatInputCommand()) return;
     const name = interaction.commandName;
+    if (name === "song") return sendSongMenu(interaction, true);
     if (name === "setup") {
       if (!interaction.guildId) return reply(interaction, "Die Einrichtung funktioniert nur auf einem Discord-Server.");
       if (interaction.user.id !== interaction.guild.ownerId && !interaction.memberPermissions?.has(PermissionsBitField.Flags.Administrator)) return reply(interaction, "Nur der Server-Owner oder Administratoren dürfen die Leitstellen-Rolle einrichten.");

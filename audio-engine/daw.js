@@ -10,7 +10,7 @@ const tracks=[
 ];
 const drumRows=[{midi:36,name:"Kick"},{midi:38,name:"Snare"},{midi:42,name:"Closed Hat"},{midi:46,name:"Open Hat"}];
 const instruments=["Kit","Sub Bass","Reese Bass","Warm Synth","Rave Lead","Piano","Pluck","Organ","Pad"];
-let selected="drums",bar=0,bpm=150,previewUrl=null,latestBlob=null,previewAudio=$("dawPreview");
+let selected="drums",bar=0,bpm=150,previewUrl=null,latestBlob=null,previewAudio=$("dawPreview"),liveContext=null,recordKeys=false,recordStep=0;
 function note(track,b,s,pitch,len=1,velocity=.8){return {bar:b,step:s,pitch,len,velocity}}
 function addDefaultPatterns(){
  const drums=tracks.find(t=>t.id==="drums"),bass=tracks.find(t=>t.id==="bass"),chords=tracks.find(t=>t.id==="chords"),lead=tracks.find(t=>t.id==="lead");
@@ -65,6 +65,23 @@ function renderGrid(){
  }
  host.append(grid);
 }
+function renderKeyboard(){
+ const host=$("dawKeys");host.replaceChildren();
+ for(let i=0;i<12;i++){
+  const midi=60+i,button=document.createElement("button");button.type="button";button.textContent=names[i];button.title="Note "+names[i]+" spielen";
+  button.addEventListener("click",async()=>{
+   try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!liveContext)liveContext=new AC();if(liveContext.state==="suspended")await liveContext.resume();
+    const t=selectedTrack(),now=liveContext.currentTime,o=liveContext.createOscillator(),g=liveContext.createGain();
+    o.type=t.instrument==="Rave Lead"||t.instrument==="Reese Bass"?"sawtooth":t.instrument==="Piano"?"triangle":"sine";
+    o.frequency.value=midiHz(midi);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.18,now+.012);g.gain.exponentialRampToValueAtTime(.0001,now+.28);o.connect(g).connect(liveContext.destination);o.start(now);o.stop(now+.3);
+    if(recordKeys&&t.type==="melody"){t.notes.push(note(t,bar,recordStep,midi,Number($("dawNoteLength").value)||2,.75));recordStep=(recordStep+1)%16;$("dawRecordPosition").textContent="Step "+(recordStep+1);renderGrid();renderTimeline();renderTracks()}
+   }catch(e){$("dawStatus").textContent="Keyboard-Audio nicht verfügbar: "+e.message}
+  });
+  host.append(button);
+ }
+}
+$("dawRecordKeys").addEventListener("click",()=>{recordKeys=!recordKeys;recordStep=0;$("dawRecordKeys").setAttribute("aria-pressed",String(recordKeys));$("dawRecordKeys").textContent=recordKeys?"● Einspielen: An":"● Einspielen: Aus";$("dawRecordPosition").textContent="Step 1";if(recordKeys&&selectedTrack().type!=="melody"){const first=tracks.find(t=>t.type==="melody");if(first)selectTrack(first.id)}});
 function midiHz(m){return 440*Math.pow(2,(m-69)/12)}
 function addEnv(ctx,node,gain,t,duration,peak){
  const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,peak),t+.008);g.gain.setValueAtTime(Math.max(.0002,peak),Math.max(t+.009,t+duration*.65));g.gain.exponentialRampToValueAtTime(.0001,t+duration);node.connect(g).connect(gain);return g;
@@ -123,4 +140,4 @@ $("dawUseBeat").addEventListener("click",async()=>{try{$("dawUseBeat").disabled=
 $("dawClose").addEventListener("click",()=>{previewAudio.pause();window.dispatchEvent(new Event("vexora:daw-close"))});
 const inst=$("dawInstrument");for(const i of instruments){const o=document.createElement("option");o.value=i;o.textContent=i;inst.append(o)}
 window.VexoraDAW={open(){ $("dawStudio").hidden=false;$("songWizard").hidden=true;const player=document.getElementById("player");if(player?.src){const vocal=tracks.find(t=>t.type==="audio");if(vocal)vocal.name="Stimme · Aufnahme"}renderTimeline();selectTrack(selected)},close(){previewAudio.pause();$("dawStudio").hidden=true;$("songWizard").hidden=false},getSettings:settings};
-renderTimeline();selectTrack(selected);
+renderTimeline();selectTrack(selected);renderKeyboard();

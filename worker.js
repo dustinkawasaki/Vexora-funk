@@ -761,7 +761,7 @@ catch(e){console.log(JSON.stringify({event:"bank_open_failed",message:e.message}
   }
   if(action==="unlock"){
    const actor=parts[3];if(!validSnowflake(actor)||actor===uid)return reply("Ungültige Freigabe.");
-   const settings=await guildSettings(env,gid),lock=settings.securityLockouts?.[actor];if(!lock)return reply("Für diesen Admin ist keine aktive VEXORA-Einschränkung gespeichert.");
+   const settings=await guildSettings(env,gid),lock=settings.securityLockouts?.[actor];if(!lock)return reply("Für dieses Mitglied ist keine aktive VEXORA-Rechte-Sperre gespeichert.");
    const [roles,member,botUser]=await Promise.all([discordApi(env,"/guilds/"+gid+"/roles"),discordApi(env,"/guilds/"+gid+"/members/"+actor),discordApi(env,"/users/@me")]);
    const byId=new Map(roles.map(r=>[r.id,r])),bot=await discordApi(env,"/guilds/"+gid+"/members/"+botUser.id),top=Math.max(0,...(bot.roles||[]).map(id=>byId.get(id)?.position||0));
    const add=(lock.roleIds||[]).filter(id=>{const r=byId.get(id);return r&&!r.managed&&r.position<top});

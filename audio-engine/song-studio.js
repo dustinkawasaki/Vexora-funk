@@ -164,6 +164,18 @@ import "./daw.js";
   beatSrc.buffer=beatBuf;beatSrc.connect(graph.beatInput);beatSrc.start(0);
   const vocalBuf=ctx.createBuffer(1,Math.ceil(vocal.duration*sr),sr),vocalData=vocalBuf.getChannelData(0),srcVocal=vocal.getChannelData(0);
   for(let i=0;i<vocalData.length;i++){const p=i*vocal.sampleRate/sr,lo=Math.floor(p),frac=p-lo;vocalData[i]=(srcVocal[lo]||0)*(1-frac)+(srcVocal[Math.min(lo+1,srcVocal.length-1)]||0)*frac}
+  // Gentle local downward expander reduces quiet room noise between phrases without an external AI service.
+  if(settings.autoVocal!==false){
+   const block=Math.max(128,Math.round(sr*.02));let gain=1;
+   for(let start=0;start<vocalData.length;start+=block){
+    const end=Math.min(vocalData.length,start+block);let energy=0;
+    for(let i=start;i<end;i++)energy+=vocalData[i]*vocalData[i];
+    const rms=Math.sqrt(energy/Math.max(1,end-start));
+    const target=rms<0.0022?0.42:1;
+    const smoothing=target<gain?0.28:0.07;
+    for(let i=start;i<end;i++){gain+=(target-gain)*smoothing;vocalData[i]*=gain}
+   }
+  }
   const voiceSrc=ctx.createBufferSource();voiceSrc.buffer=vocalBuf;voiceSrc.connect(graph.voiceInput);voiceSrc.start(offset);
   const rendered=await ctx.startRendering(),left=rendered.getChannelData(0),right=rendered.getChannelData(1);
   return encodeStereoWav(left,right,sr);

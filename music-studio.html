@@ -41,6 +41,8 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 .daw-mixer label{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:12px;color:var(--muted)}.daw-mixer input[type=range]{flex:1;min-width:50px;accent-color:#58d4c3}.daw-mixer label strong{min-width:42px;text-align:right;color:var(--text)}.daw-check input{accent-color:#58d4c3}.daw-vocal p{font-size:11px;margin:7px 0 0}
 .daw-footer{margin-top:14px;padding-top:13px;border-top:1px solid #263955}.daw-footer>span{font-size:12px;color:var(--muted);flex:1}.daw-footer>div{display:flex;gap:7px;flex-wrap:wrap}
 @media(max-width:700px){.daw-workspace{grid-template-columns:1fr}.daw-bottom{grid-template-columns:1fr}.daw-time-row{grid-template-columns:92px repeat(4,minmax(34px,1fr))}.daw-footer{align-items:flex-start}.daw-footer>div{width:100%}.daw-footer .btn{flex:1;padding:10px 8px;font-size:12px}}
+
+.daw-keyboard{margin-top:14px;padding:12px;border:1px solid #263955;border-radius:10px;background:#0d192a}.daw-keyboard>div:first-child{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:10px}.daw-keyboard>div:first-child span{color:var(--muted)}#dawKeys{display:grid;grid-template-columns:repeat(12,minmax(25px,1fr));gap:4px}#dawKeys button{height:62px;border:1px solid #526784;border-radius:0 0 6px 6px;background:linear-gradient(#f5f7fb,#c6d0df);color:#142238;font-size:11px;font-weight:800;cursor:pointer}#dawKeys button:nth-child(2n),#dawKeys button:nth-child(5n){background:linear-gradient(#263b59,#0d1a2e);color:#f1f5fb;border-color:#51647d}#dawRecordKeys[aria-pressed=true]{background:#9c4c48;color:white}
 </style>
 </head>
 <body>
@@ -123,6 +125,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
    <div class="daw-editor-head"><div><strong id="dawSelectedName">Drums</strong><span id="dawSelectedType"> · Step-Sequencer</span></div><label>Instrument <select id="dawInstrument"></select></label></div>
    <div id="dawGrid" class="daw-grid"></div>
    <div class="daw-help">Klicke auf die Felder, um Steps oder Noten zu setzen. Wähle oben den Takt, um weitere Takte zu bearbeiten.</div>
+   <div class="daw-keyboard"><div><strong>Virtuelles Keyboard</strong><button class="btn secondary" id="dawRecordKeys" type="button" aria-pressed="false">● Einspielen: Aus</button><span id="dawRecordPosition">Step 1</span></div><div id="dawKeys"></div></div>
   </section>
  </div>
  <div class="daw-bottom">

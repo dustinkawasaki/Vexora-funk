@@ -29,7 +29,7 @@ function renderTimeline(){
  for(const t of tracks){
   const row=document.createElement("div");row.className="daw-time-row";
   const label=document.createElement("span");label.className="daw-time-label";label.textContent=t.name;row.append(label);
-  for(let b=0;b<4;b++){const clip=document.createElement("button");clip.type="button";clip.className="daw-clip"+(t.notes.some(n=>n.bar===b)?" active":"");clip.title=t.name+" · Takt "+(b+1);clip.addEventListener("click",()=>{$("dawBar").value=String(b);bar=b;renderGrid()});row.append(clip)}
+  for(let b=0;b<4;b++){const clip=document.createElement("button");clip.type="button";clip.className="daw-clip"+((t.type==="audio"?!!document.getElementById("player")?.src:t.notes.some(n=>n.bar===b))?" active":"");clip.title=t.name+" · Takt "+(b+1);clip.addEventListener("click",()=>{$("dawBar").value=String(b);bar=b;renderGrid()});row.append(clip)}
   host.append(row);
  }
 }
@@ -105,7 +105,7 @@ async function renderBeat(){
 }
 async function preview(){const status=$("dawStatus");status.textContent="Beat wird gerendert …";$("dawPlay").disabled=true;try{latestBlob=await renderBeat();if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(latestBlob);previewAudio.src=previewUrl;previewAudio.hidden=false;await previewAudio.play();status.textContent="Dein Beat läuft. Du kannst ihn jetzt anhören."}catch(e){status.textContent="Audio-Fehler: "+e.message}finally{$("dawPlay").disabled=false}}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
-function settings(){const vocal=tracks.find(t=>t.type==="audio");return {bpm,style:"hardtek",key:Number($("dawTuneKey").value),scale:$("dawTuneScale").value,tuneAmount:Number($("dawTuneAmount").value),voiceVolume:vocal?.volume??.94,voiceMuted:vocal?.muted??false,vocalOffsetBars:Number($("dawVoiceOffset").value)||0}}
+function settings(){const vocal=tracks.find(t=>t.type==="audio");return {bpm,style:"hardtek",key:Number($("dawTuneKey").value),scale:$("dawTuneScale").value,tuneAmount:Number($("dawTuneAmount").value),voiceVolume:vocal?.volume??.94,voicePan:vocal?.pan??0,voiceMuted:vocal?.muted??false,vocalOffsetBars:Number($("dawVoiceOffset").value)||0}}
 $("dawBar").addEventListener("change",()=>{bar=Number($("dawBar").value);renderGrid()});
 $("dawBpm").addEventListener("change",()=>{bpm=Math.max(90,Math.min(180,Number($("dawBpm").value)||150));$("dawBpm").value=bpm});
 $("dawAddTrack").addEventListener("click",()=>{const used=tracks.map(t=>t.instrument),inst=instruments.find(x=>x!=="Kit"&&!used.includes(x))||"Rave Lead",id="track-"+(tracks.length+1);tracks.push({id,name:inst+" "+(tracks.length-4),type:"melody",instrument:inst,volume:.55,pan:0,muted:false,notes:[]});renderTimeline();selectTrack(id)});

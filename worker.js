@@ -347,7 +347,7 @@ async function directMessageMusicApi(req,env){
  if(String.fromCharCode(...header.slice(0,4))!=="RIFF"||String.fromCharCode(...header.slice(8,12))!=="WAVE")return apiJson(req,{error:"invalid_wav"},415);
  const channel=await discordApi(env,"/users/@me/channels","POST",{recipient_id:session.user.id});
  const upload=new FormData();
- upload.append("payload_json",JSON.stringify({content:"🎵 **Dein VEXORA-Beat ist fertig!** Die Datei wurde lokal komponiert und nur auf deinen ausdrücklichen Klick an dich gesendet.",allowed_mentions:{parse:[]}}));
+ upload.append("payload_json",JSON.stringify({content:"🎵 **Dein VEXORA-Song ist fertig!** Die fertige Songdatei wurde nur auf deinen ausdrücklichen Klick an dich gesendet.",allowed_mentions:{parse:[]}}));
  upload.append("files[0]",file,"VEXORA-Beat.wav");
  const sent=await fetch("https://discord.com/api/v10/channels/"+channel.id+"/messages",{method:"POST",headers:{Authorization:"Bot "+env.DISCORD_BOT_TOKEN},body:upload});
  if(!sent.ok){const detail=(await sent.text()).slice(0,300);console.log(JSON.stringify({event:"music_dm_upload_failed",status:sent.status,detail}));return apiJson(req,{error:sent.status===413?"discord_upload_too_large":"discord_upload_failed"},502)}

@@ -18,6 +18,29 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 @media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:25px 14px 50px}.panel{padding:17px}header{height:62px}}
 
 .wizard{max-width:900px;margin:34px auto;padding:clamp(20px,4vw,34px)}.wizard h1{font-size:clamp(30px,5vw,44px);margin:7px 0}.wizard-step{margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}.wizard-step h2{margin:0 0 14px}.choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}.choice{display:grid;gap:7px;text-align:left;padding:20px;border:1px solid #334b6b;border-radius:15px;background:#0d192b;color:var(--text);cursor:pointer;font:inherit;min-height:145px}.choice:hover,.choice:focus{border-color:var(--teal);outline:2px solid #58d4c355}.choice small{color:var(--muted);line-height:1.45}.choice-icon{font-size:27px}.record-actions,.result-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.wizard audio{width:100%;margin-top:12px}.custom-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;padding:17px;border:1px solid var(--line);border-radius:14px;margin-top:15px}.custom-settings .field{display:grid;gap:7px}.custom-settings select,.custom-settings input{width:100%;padding:11px;border:1px solid #334b6b;border-radius:9px;background:#0b1729;color:var(--text)}.custom-settings button{grid-column:1/-1}.progress-track{height:9px;border-radius:99px;background:#091321;overflow:hidden;margin-top:12px}.progress-track div{height:100%;width:8%;background:linear-gradient(90deg,#82aaff,#58d4c3);transition:width .3s}.wizard .status{margin-top:12px}.wizard .hint{font-size:12px;color:var(--muted)}@media(max-width:600px){.wizard{margin:16px 10px;padding:18px}.choice{min-height:125px}}
+
+.daw-shell{max-width:1180px;margin:22px auto;padding:clamp(14px,2.4vw,25px);background:linear-gradient(145deg,#101d31,#0b1423);border-color:#314766}
+.daw-topbar,.daw-transport,.daw-editor-head,.daw-arrangement-head,.daw-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.daw-topbar h2{font-size:28px;margin:2px 0}.daw-sub{margin:0;font-size:13px}
+.daw-transport{padding:13px;margin:18px 0;background:#091321;border:1px solid #263955;border-radius:12px}
+.daw-transport label,.daw-editor-head label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+.daw-transport input,.daw-transport select,.daw-editor-head select,.daw-mixer select{background:#101d31;color:var(--text);border:1px solid #334b6b;border-radius:8px;padding:8px}
+#dawBpm{width:65px}.daw-arrangement{padding:14px;background:#091321;border:1px solid #263955;border-radius:12px;margin-bottom:14px}
+.daw-arrangement-head{margin-bottom:10px;font-size:13px}.daw-arrangement-head span,.daw-help{font-size:12px;color:var(--muted)}
+.daw-timeline{display:grid;gap:5px}.daw-time-row{display:grid;grid-template-columns:125px repeat(4,minmax(45px,1fr));gap:5px;align-items:center}.daw-time-label{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.daw-clip{height:23px;border:1px solid #314766;border-radius:5px;background:#111f34}.daw-clip.active{background:linear-gradient(90deg,#335a80,#27645f);border-color:#58d4c3}
+.daw-workspace{display:grid;grid-template-columns:minmax(155px,220px) minmax(0,1fr);gap:12px}
+.daw-tracks,.daw-editor,.daw-mixer{background:#091321;border:1px solid #263955;border-radius:12px;padding:12px;min-width:0}
+.daw-panel-title{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#9eb8dc;margin-bottom:12px}
+.daw-track{display:flex;align-items:center;gap:7px;padding:9px 7px;margin-bottom:5px;border:1px solid transparent;border-radius:8px;cursor:pointer;background:#101d31;font-size:12px}
+.daw-track.selected{border-color:#58d4c3;background:#163044}.daw-track .track-dot{width:8px;height:8px;border-radius:50%;background:#82aaff;flex:none}.daw-track .track-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.daw-track small{color:var(--muted)}
+.daw-editor-head{margin-bottom:12px}.daw-editor-head>div{font-size:14px}.daw-editor-head span{font-size:12px;color:var(--muted)}
+.daw-grid{overflow:auto;max-width:100%;padding-bottom:5px}.daw-note-grid{display:grid;grid-template-columns:42px repeat(16,minmax(24px,1fr));gap:2px;min-width:470px}
+.daw-cell{height:27px;border:1px solid #233854;background:#101c2d;border-radius:3px;cursor:pointer;padding:0}.daw-cell:nth-child(4n+2){border-left-color:#57708f}.daw-cell.active{background:#4b9b93;border-color:#83e5d7;box-shadow:inset 0 0 0 1px #b4fff3}.daw-cell.drum-active{background:#bd8350;border-color:#ffd0a1}
+.daw-row-label{height:27px;display:flex;align-items:center;font-size:10px;color:#a8bad4;padding-right:5px}.daw-step-head{height:21px;text-align:center;font-size:9px;color:#8499b8}
+.daw-help{margin-top:10px}.daw-bottom{display:grid;grid-template-columns:1fr 1.2fr;gap:12px;margin-top:12px}
+.daw-mixer label{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:12px;color:var(--muted)}.daw-mixer input[type=range]{flex:1;min-width:50px;accent-color:#58d4c3}.daw-mixer label strong{min-width:42px;text-align:right;color:var(--text)}.daw-check input{accent-color:#58d4c3}.daw-vocal p{font-size:11px;margin:7px 0 0}
+.daw-footer{margin-top:14px;padding-top:13px;border-top:1px solid #263955}.daw-footer>span{font-size:12px;color:var(--muted);flex:1}.daw-footer>div{display:flex;gap:7px;flex-wrap:wrap}
+@media(max-width:700px){.daw-workspace{grid-template-columns:1fr}.daw-bottom{grid-template-columns:1fr}.daw-time-row{grid-template-columns:92px repeat(4,minmax(34px,1fr))}.daw-footer{align-items:flex-start}.daw-footer>div{width:100%}.daw-footer .btn{flex:1;padding:10px 8px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -52,7 +75,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
    <div class="field"><label for="wizardBpm">Tempo <strong id="wizardBpmValue">150 BPM</strong></label><input id="wizardBpm" type="range" min="90" max="180" value="150"></div>
    <div class="field"><label for="wizardKey">Tonart</label><select id="wizardKey"><option value="0">C</option><option value="2">D</option><option value="4">E</option><option value="5">F</option><option value="7">G</option><option value="9">A</option><option value="11">B</option></select></div>
    <div class="field"><label for="wizardScale">Tonleiter</label><select id="wizardScale"><option value="minor">Moll</option><option value="major">Dur</option></select></div>
-   <button class="btn primary" id="wizardCreateCustom" type="button">Song mit diesen Einstellungen erstellen</button>
+   <button class="btn secondary" id="wizardOpenDaw" type="button">🎹 Beats konfigurieren · Music Maker öffnen</button><button class="btn primary" id="wizardCreateCustom" type="button">Song mit diesen Einstellungen erstellen</button>
   </div>
   <p class="status" id="wizardBeatStatus" role="status"></p>
  </div>
@@ -73,6 +96,54 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
   <p class="hint" id="wizardSaveStatus">Das Dashboard-Speichern hält den Song in diesem Browser auf diesem Gerät bereit.</p>
   <button class="btn secondary" id="wizardNewSong" type="button">Neuen Song erstellen</button>
  </div>
+<section class="panel daw-shell" id="dawStudio" hidden>
+ <div class="daw-topbar">
+  <div><div class="eyebrow">VEXORA DIGITAL AUDIO WORKSTATION</div><h2>Music Maker</h2><p class="daw-sub">Dein Beat. Deine Spuren. Deine Sounds.</p></div>
+  <button class="btn secondary" id="dawClose" type="button">← Zurück</button>
+ </div>
+ <div class="daw-transport">
+  <button class="btn" id="dawPlay" type="button">▶ Beat anhören</button>
+  <button class="btn secondary" id="dawStop" type="button">■ Stop</button>
+  <label>Tempo <input id="dawBpm" type="number" min="90" max="180" value="150"> BPM</label>
+  <label>Pattern <select id="dawBar"><option value="0">Takt 1</option><option value="1">Takt 2</option><option value="2">Takt 3</option><option value="3">Takt 4</option></select></label>
+  <button class="btn secondary" id="dawAddTrack" type="button">＋ Instrument-Spur</button>
+ </div>
+ <div class="daw-arrangement">
+  <div class="daw-arrangement-head"><strong>Arrangement · 4-Takt-Loop</strong><span>Der Loop wird für den Song wiederholt.</span></div>
+  <div id="dawTimeline" class="daw-timeline"></div>
+ </div>
+ <div class="daw-workspace">
+  <aside class="daw-tracks">
+   <div class="daw-panel-title">Spuren</div>
+   <div id="dawTrackList"></div>
+  </aside>
+  <section class="daw-editor">
+   <div class="daw-editor-head"><div><strong id="dawSelectedName">Drums</strong><span id="dawSelectedType"> · Step-Sequencer</span></div><label>Instrument <select id="dawInstrument"></select></label></div>
+   <div id="dawGrid" class="daw-grid"></div>
+   <div class="daw-help">Klicke auf die Felder, um Steps oder Noten zu setzen. Wähle oben den Takt, um weitere Takte zu bearbeiten.</div>
+  </section>
+ </div>
+ <div class="daw-bottom">
+  <section class="daw-mixer">
+   <div class="daw-panel-title">Mixer · ausgewählte Spur</div>
+   <label>Lautstärke <input id="dawVolume" type="range" min="0" max="100" value="80"><strong id="dawVolumeValue">80%</strong></label>
+   <label>Panorama <input id="dawPan" type="range" min="-100" max="100" value="0"><strong id="dawPanValue">Mitte</strong></label>
+   <label class="daw-check"><input id="dawMute" type="checkbox"> Spur stummschalten</label>
+  </section>
+  <section class="daw-mixer daw-vocal">
+   <div class="daw-panel-title">Vocal FX · Auto-Tune</div>
+   <label>Tonart <select id="dawTuneKey"><option value="0">C</option><option value="1">C♯</option><option value="2">D</option><option value="3">D♯</option><option value="4">E</option><option value="5">F</option><option value="6">F♯</option><option value="7">G</option><option value="8">G♯</option><option value="9">A</option><option value="10">A♯</option><option value="11">B</option></select></label>
+   <label>Tonleiter <select id="dawTuneScale"><option value="minor">Moll</option><option value="major">Dur</option><option value="chromatic">Chromatisch</option></select></label>
+   <label>Korrekturstärke <input id="dawTuneAmount" type="range" min="0" max="100" value="75"><strong id="dawTuneValue">75%</strong></label>
+   <p>Die Korrektur wird beim Erstellen des fertigen Songs auf deine Stimme angewendet.</p>
+  </section>
+ </div>
+ <div class="daw-footer">
+  <span id="dawStatus" role="status">Bereit. Bearbeite dein Pattern und höre es dir an.</span>
+  <div><button class="btn secondary" id="dawSaveProject" type="button">Projekt speichern</button><button class="btn secondary" id="dawExport" type="button">Beat als WAV exportieren</button><button class="btn" id="dawUseBeat" type="button">Beat übernehmen</button></div>
+ </div>
+ <audio id="dawPreview" controls hidden></audio>
+</section>
 </section>
 <div id="legacyStudio" hidden>
 <div class="eyebrow">VEXORA AUDIO LAB · VERSION 1</div>

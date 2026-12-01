@@ -244,6 +244,13 @@ import { saveSong } from "./song-library.js";
    if(settings.scale){document.getElementById('tuneScale').value=settings.scale}
    createVocalSongBtn.click();
   },
+  clearSource(){
+   originalBlob=null;generatedSongBlob=null;
+   if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=null;originalUrl=null;
+   player.removeAttribute('src');player.load();player.hidden=true;
+   playBtn.disabled=true;downloadBtn.disabled=true;applyTuneBtn.disabled=true;restoreBtn.disabled=true;
+   setStatus('Bereit – noch keine Aufnahme gestartet.');
+  },
   getSongBlob(){return generatedSongBlob},
   sendSong(){sendSongBtn.click()},
   downloadSong(){if(!generatedSongBlob)return;const url=URL.createObjectURL(generatedSongBlob),a=document.createElement('a');a.href=url;a.download='VEXORA-Song.wav';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
@@ -286,4 +293,4 @@ $("wizardSaveDashboard").addEventListener("click",async()=>{
 });
 $("wizardSendDm").addEventListener("click",()=>{const blob=window.VexoraStudio.getSongBlob();if(!blob)return;if(blob.size>8*1024*1024){$("wizardSaveStatus").textContent="Die WAV-Datei ist größer als das Discord-Uploadlimit von 8 MB.";return}window.VexoraStudio.sendSong();$("wizardSaveStatus").textContent="Der Discord-Versand wurde gestartet. Prüfe die Meldung oben im Songstudio."});
 $("wizardDownload").addEventListener("click",()=>window.VexoraStudio.downloadSong());
-$("wizardNewSong").addEventListener("click",()=>{if(songObjectUrl)URL.revokeObjectURL(songObjectUrl);songObjectUrl=null;$("songFile").value="";$("wizardSourcePlayer").hidden=true;$("wizardSourceStatus").textContent="Noch keine Stimme ausgewählt.";$("recordActions").hidden=true;$("customBeatSettings").hidden=true;$("wizardSaveStatus").textContent="Das Dashboard-Speichern hält den Song in diesem Browser auf diesem Gerät bereit.";showStep("source")});
+$("wizardNewSong").addEventListener("click",()=>{if(songObjectUrl)URL.revokeObjectURL(songObjectUrl);songObjectUrl=null;$("songFile").value="";window.VexoraStudio.clearSource();$("wizardSourcePlayer").removeAttribute("src");$("wizardSourcePlayer").hidden=true;$("wizardSourceStatus").textContent="Noch keine Stimme ausgewählt.";$("recordActions").hidden=true;$("customBeatSettings").hidden=true;$("wizardSaveStatus").textContent="Das Dashboard-Speichern hält den Song in diesem Browser auf diesem Gerät bereit.";showStep("source")});

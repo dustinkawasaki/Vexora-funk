@@ -465,6 +465,7 @@ async function applyServerTextLockdown(env,gid,settings,cause,details){
   catch(e){console.log(JSON.stringify({event:"server_lockdown_channel_failed",guild_id:gid,channel_id:channel.id,message:String(e?.message||e).slice(0,140)}))}
  }
  settings.serverLockdown.lockedCount=locked;
+ if(locked===0)delete settings.serverLockdown;
  await saveGuildSettings(env,gid,settings,null);
  return{locked,total:textChannels.length,alreadyActive:false};
 }
@@ -509,8 +510,8 @@ async function processSecurityIncident(env,gid,actorId,entries,settings){
  const ownerId=guild.owner_id;
  const latest=await latestServerBackup(env,gid).catch(()=>null);
  const details=entries.slice(-8).map(e=>"• "+(AUDIT_EVENT_MAP[e.action_type]?.[1]||"Löschaktion")+" · "+(e.target_id||"Ziel unbekannt")).join("\n");
- const components=[{type:1,components:[...(latest?[{type:2,style:3,label:"Backup wiederherstellen",custom_id:"vexsec:restore:"+gid+":"+latest.id}]:[]),{type:2,style:3,label:"Server freigeben",custom_id:"vexsec:unlockserver:"+gid},{type:2,style:2,label:"Sperre beibehalten",custom_id:"vexsec:keepserver:"+gid},{type:2,style:2,label:"Admin eingeschränkt lassen",custom_id:"vexsec:keep:"+gid+":"+actorId},{type:2,style:4,label:"Admin freigeben",custom_id:"vexsec:unlock:"+gid+":"+actorId}]}];
- const msg="🚨 **VEXORA SECURITY – NUKE-VERDACHT**\nEs wurden ungewöhnlich viele Kanal-/Rollenlöschungen durch einen Nicht-Betreiber erkannt.\n\n**Server:** "+String(guild.name||gid).slice(0,90)+"\n**Admin:** <@"+actorId+">\n**Erkannte Aktionen:** "+entries.length+"\n"+details+"\n\n"+(lock.removed.length?"**Admin-Schutz:** "+lock.removed.length+" verwaltbare Berechtigungsrolle(n) vorübergehend entfernt.":"**Admin-Schutz:** Keine verwaltbare Berechtigungsrolle konnte entfernt werden. Bitte Rollen-Hierarchie prüfen.")+"\n**Server-Schutz:** Schreibsperre in "+(serverLock.locked||0)+" Textkanälen. Nur der Serverbesitzer kann sie per DM aufheben.\n"+(latest?"**Backup:** "+new Date(latest.created_at).toLocaleString("de-DE"):"⚠️ Noch kein Backup vorhanden. Das erste automatische Wochen-Backup wird am nächsten Backup-Termin erstellt.");
+ const components=[{type:1,components:[...(latest?[{type:2,style:3,label:"Backup wiederherstellen",custom_id:"vexsec:restore:"+gid+":"+latest.id}]:[]),...(serverLock.locked>0?[{type:2,style:3,label:"Server freigeben",custom_id:"vexsec:unlockserver:"+gid},{type:2,style:2,label:"Sperre beibehalten",custom_id:"vexsec:keepserver:"+gid}]:[]),{type:2,style:2,label:"Admin eingeschränkt lassen",custom_id:"vexsec:keep:"+gid+":"+actorId},{type:2,style:4,label:"Admin freigeben",custom_id:"vexsec:unlock:"+gid+":"+actorId}]}];
+ const msg="🚨 **VEXORA SECURITY – NUKE-VERDACHT**\nEs wurden ungewöhnlich viele Kanal-/Rollenlöschungen durch einen Nicht-Betreiber erkannt.\n\n**Server:** "+String(guild.name||gid).slice(0,90)+"\n**Admin:** <@"+actorId+">\n**Erkannte Aktionen:** "+entries.length+"\n"+details+"\n\n"+(lock.removed.length?"**Admin-Schutz:** "+lock.removed.length+" verwaltbare Berechtigungsrolle(n) vorübergehend entfernt.":"**Admin-Schutz:** Keine verwaltbare Berechtigungsrolle konnte entfernt werden. Bitte Rollen-Hierarchie prüfen.")+"\n**Server-Schutz:** "+(serverLock.locked>0?"Schreibsperre in "+serverLock.locked+" Textkanälen. Nur der Serverbesitzer kann sie per DM aufheben.":"Keine Schreibsperre möglich – Bot-Berechtigung „Kanäle verwalten“ prüfen.")+"\n"+(latest?"**Backup:** "+new Date(latest.created_at).toLocaleString("de-DE"):"⚠️ Noch kein Backup vorhanden. Das erste automatische Wochen-Backup wird am nächsten Backup-Termin erstellt.");
  await dmUser(env,ownerId,msg,components);
  return true;
 }

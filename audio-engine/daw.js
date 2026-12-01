@@ -1,3 +1,4 @@
+import { createMasterChain, finalizeAudioBuffer, audioBufferToWav24 } from "./mastering.js";
 const $=id=>document.getElementById(id);
 const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
 const tracks=[
@@ -93,9 +94,8 @@ function drum(ctx,out,kind,t,beat,vel,noise){
 }
 async function renderBeat(){
  const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)throw Error("Dein Browser unterstützt den Audio-Export nicht.");
- const rate=22050,beat=60/bpm,bars=32,duration=bars*4*beat,ctx=new AC(2,Math.ceil(duration*rate),rate),master=ctx.createGain();master.gain.value=.78;
- const glue=ctx.createDynamicsCompressor();glue.threshold.value=-16;glue.knee.value=9;glue.ratio.value=3.2;glue.attack.value=.004;glue.release.value=.22;
- const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-1.2;limiter.knee.value=0;limiter.ratio.value=18;limiter.attack.value=.001;limiter.release.value=.09;master.connect(glue).connect(limiter).connect(ctx.destination);
+ const rate=44100,beat=60/bpm,bars=32,duration=bars*4*beat,ctx=new AC(2,Math.ceil(duration*rate),rate),master=ctx.createGain();master.gain.value=.78;
+ createMasterChain(ctx,master,{lowShelfDb:0,presenceDb:0});
  const noise=makeNoise(ctx);
  for(const t of tracks){
   if(t.muted||t.type==="audio")continue;
@@ -114,11 +114,10 @@ async function renderBeat(){
    }
   }
  }
- const rendered=await ctx.startRendering(),left=rendered.getChannelData(0),right=rendered.getChannelData(1),frames=left.length,buffer=new ArrayBuffer(44+frames*4),view=new DataView(buffer);
- const write=(o,s)=>{for(let i=0;i<s.length;i++)view.setUint8(o+i,s.charCodeAt(i))};
- write(0,"RIFF");view.setUint32(4,buffer.byteLength-8,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,2,true);view.setUint32(24,rate,true);view.setUint32(28,rate*4,true);view.setUint16(32,4,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,frames*4,true);
- for(let i=0,o=44;i<frames;i++){for(const ch of [left,right]){const x=Math.max(-1,Math.min(1,ch[i]));view.setInt16(o,x<0?x*32768:x*32767,true);o+=2}}
- return new Blob([buffer],{type:"audio/wav"});
+ const rendered=await ctx.startRendering();
+ const meter=finalizeAudioBuffer(rendered,-1,1.8);
+ $("dawStatus").textContent="Mastering abgeschlossen · 44,1 kHz / 24-Bit WAV · Peak "+(20*Math.log10(Math.max(meter.peakAfter,1e-8))).toFixed(1)+" dBFS";
+ return audioBufferToWav24(rendered);
 }
 async function preview(){const status=$("dawStatus");status.textContent="Beat wird gerendert …";$("dawPlay").disabled=true;try{latestBlob=await renderBeat();if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(latestBlob);previewAudio.src=previewUrl;previewAudio.hidden=false;await previewAudio.play();status.textContent="Dein Beat läuft. Du kannst ihn jetzt anhören."}catch(e){status.textContent="Audio-Fehler: "+e.message}finally{$("dawPlay").disabled=false}}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}

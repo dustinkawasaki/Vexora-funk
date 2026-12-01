@@ -60,17 +60,26 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <input id="tuneAmount" type="range" min="0" max="100" value="75" style="width:100%;accent-color:#58d4c3">
 <label style="display:flex;gap:9px;align-items:center;margin:14px 0"><input id="autoDirector" type="checkbox" checked> <strong>VEXORA Auto-Director – Stärke automatisch variieren</strong></label>
 <div class="hint">Auto-Director erkennt jetzt auch länger gezogene Silben und gehaltene Vokale: Nach einer stabilen Tonhöhe über einen kurzen Zeitraum darf die Korrektur deutlich stärker werden. Bei schnellen Silben und Tonwechseln bleibt sie zurückhaltender. Die Analyse läuft lokal im Browser – das ist noch keine echte KI im Cloudflare Worker. Diese erste DSP-Version ist experimentell und kann hörbare Artefakte erzeugen.</div>
-<div class="controls" style="margin-top:14px"><button class="btn" id="applyTune" disabled>✨ Auto-Tune anwenden</button><button class="btn secondary" id="restoreOriginal" disabled>Original wiederherstellen</button></div>
+
 </div>
-<div class="status" id="tuneStatus" role="status">Erstelle zuerst eine Aufnahme.</div>
+<div class="controls" style="margin-top:14px"><button class="btn" id="applyTune" disabled>✨ Auto-Tune anwenden</button><button class="btn secondary" id="restoreOriginal" disabled>Original wiederherstellen</button></div>
+<div class="status" id="tuneStatus" role="status">Erstelle zuerst eine Aufnahme. Danach kannst du Auto-Tune auch im Automatikmodus anwenden.</div>
 </div>
 </section>
-<aside class="panel">
+<section class="panel" style="grid-column:1/-1">
+<h2>🎼 VEXORA Song-Generator</h2><p>VEXORA komponiert direkt auf deinem Handy einen eigenen Instrumental-Beat – mit Drums, Bass, Akkorden und einer Melodie. Kein Abo und keine externe KI-Verbindung.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:13px;margin:16px 0">
+<label>Musikstil<select id="songStyle" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:9px;background:#0b1729;color:#edf4ff;border:1px solid #334b6b"><option value="hardtek">Hardtekk / Rave</option><option value="techno">Techno</option><option value="hardstyle">Hardstyle</option><option value="chill">Chill / Ambient</option></select></label>
+<label>Tempo <strong id="songBpmValue">150 BPM</strong><input id="songBpm" type="range" min="90" max="180" value="150" style="display:block;width:100%;margin-top:9px;accent-color:#58d4c3"></label>
+<label>Tonart<select id="songKey" style="display:block;width:100%;margin-top:6px;padding:11px;border-radius:9px;background:#0b1729;color:#edf4ff;border:1px solid #334b6b"><option value="0">C</option><option value="2">D</option><option value="4">E</option><option value="5">F</option><option value="7">G</option><option value="9">A</option><option value="11">B</option></select></label></div>
+<div class="controls"><button class="btn" id="generateSong">✨ Eigenen Beat komponieren</button><button class="btn secondary" id="sendSong" disabled>📩 Song an meinen Discord-DM senden</button></div>
+<div class="status" id="songStatus" role="status" style="margin-top:12px">Bereit. Die Komposition wird direkt auf diesem Gerät berechnet.</div>
+<p class="hint">Der Generator verwendet selbst programmierte Synthesizer-Instrumente und Kompositionsregeln. Das ist keine Suno-Neural-KI und erzeugt keine echte Gitarrenaufnahme oder KI-Gesangsstimme. Die Audiodatei wird erst übertragen, wenn du auf „Song an meinen Discord-DM senden“ drückst. Für den Discord-Versand musst du im Dashboard mit Discord verbunden sein.</p></section><aside class="panel">
 <h2>🎛️ Studio-Bausteine</h2>
 <div class="feature"><strong>Aufnahme & Wiedergabe</strong><br><span class="tag ready">Jetzt verfügbar</span><p>Stimme aufnehmen, anhören und als Audiodatei speichern.</p></div>
 <div class="feature"><strong>VEXORA Auto-Tune</strong><br><span class="tag ready">Prototyp eingebaut</span><p>Tonart, Tonleiter, Stärke und adaptive Auto-Director-Steuerung.</p></div>
-<div class="feature"><strong>Beat-Generator</strong><br><span class="tag">Geplant</span><p>Eigene Drum-, Bass- und Synthesizer-Spuren.</p></div>
-<div class="feature"><strong>Mehrspur-Mixer</strong><br><span class="tag">Geplant</span><p>Gesang und Beat mischen und als Song exportieren.</p></div>
+<div class="feature"><strong>Beat-Generator</strong><br><span class="tag ready">Lokal verfügbar</span><p>Drums, Bass, Akkorde und Melodie direkt auf dem Handy komponieren.</p></div>
+<div class="feature"><strong>Song-Export & Discord</strong><br><span class="tag ready">Instrumental-Export</span><p>Beat als WAV speichern oder per Knopfdruck als Discord-DM senden.</p></div>
 </aside>
 </div>
 </main>
@@ -189,6 +198,25 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 
  volumeSlider.addEventListener('input',()=>{const volume=Number(volumeSlider.value);player.volume=volume/100;volumeValue.textContent=volume+'%'});player.volume=1;
  recordBtn.addEventListener('click',start);stopBtn.addEventListener('click',()=>{if(recorder&&recorder.state!=='inactive')recorder.stop()});playBtn.addEventListener('click',()=>player.play());downloadBtn.addEventListener('click',()=>{if(!audioUrl)return;const a=document.createElement('a');a.href=audioUrl;a.download='vexora-aufnahme.'+((downloadBtn.dataset.type||'').includes('wav')?'wav':(downloadBtn.dataset.type||'').includes('mp4')?'mp4':'webm');a.click()});window.addEventListener('resize',drawIdle);drawIdle();
+
+ const songStyle=document.getElementById('songStyle'),songBpm=document.getElementById('songBpm'),songBpmValue=document.getElementById('songBpmValue'),songKey=document.getElementById('songKey'),generateSongBtn=document.getElementById('generateSong'),sendSongBtn=document.getElementById('sendSong'),songStatus=document.getElementById('songStatus');
+ let generatedSongBlob=null;
+ songBpm.addEventListener('input',()=>songBpmValue.textContent=songBpm.value+' BPM');
+ function encodeMonoWav(samples,sr){const b=new ArrayBuffer(44+samples.length*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,b.byteLength-8,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,samples.length*2,true);for(let i=0,o=44;i<samples.length;i++,o+=2){const x=Math.max(-1,Math.min(1,samples[i]));v.setInt16(o,x<0?x*32768:x*32767,true)}return new Blob([b],{type:'audio/wav'})}
+ async function composeLocalBeat(){
+  const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)throw Error('Lokale Audio-Komposition wird nicht unterstützt. Bitte Chrome verwenden.');
+  const sr=22050,bpm=Number(songBpm.value),beat=60/bpm,bars=16,duration=bars*4*beat,ctx=new AC(1,Math.ceil(duration*sr),sr),master=ctx.createGain();master.gain.value=.72;master.connect(ctx.destination);
+  const style=songStyle.value,key=Number(songKey.value),prog=[0,7,9,5],triads=[[0,3,7],[7,10,14],[9,12,16],[5,8,12]],scale=[0,2,3,5,7,8,10];let seed=(Date.now()^Math.floor(Math.random()*4294967295))>>>0;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  function tone(hz,t,d,wave,vol,a=.008,r=.08){if(t>=duration)return;const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type=wave;o.frequency.value=hz;f.type='lowpass';f.frequency.value=style==='chill'?2200:6500;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+a);g.gain.setValueAtTime(Math.max(.0002,vol),Math.max(t+a,t+d-r));g.gain.exponentialRampToValueAtTime(.0001,Math.min(duration,t+d));o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(Math.min(duration,t+d+.02))}
+  const nb=ctx.createBuffer(1,sr,sr),nd=nb.getChannelData(0);for(let i=0;i<sr;i++)nd[i]=rand()*2-1;
+  function noise(t,d,vol,cut){const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=nb;f.type='highpass';f.frequency.value=cut;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+d)}
+  function kick(t){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(135,t);o.frequency.exponentialRampToValueAtTime(42,t+.16);g.gain.setValueAtTime(.85,t);g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.connect(g);g.connect(master);o.start(t);o.stop(t+.3)}
+  for(let bar=0;bar<bars;bar++){const ch=prog[bar%4],start=bar*4*beat;for(let b=0;b<4;b++){const t=start+b*beat;if(style!=='chill'||b%2===0)kick(t);if(b===1||b===3)noise(t,.18,style==='chill'?.1:.25,900);if(style!=='chill')noise(t,.04,style==='hardtek'?.08:.05,7000);if(b===0||b===2)tone(55*Math.pow(2,(key+ch)/12),t,.34,'sawtooth',style==='hardtek'?.2:.13,.004,.12)}for(const n of triads[bar%4])tone(261.626*Math.pow(2,(key+n-60)/12),start,3.7,style==='chill'?'sine':'triangle',style==='chill'?.065:.04,.18,.35);for(let step=0;step<8;step++)if(rand()<(style==='chill'?.55:.82)){const d=scale[Math.floor(rand()*scale.length)],m=key+d+72+(style==='hardtek'?12:0)+(rand()>.72?12:0);tone(440*Math.pow(2,(m-69)/12),start+step*beat/2,style==='chill'?.38:.19,style==='hardtek'?'sawtooth':'triangle',style==='chill'?.06:.055,.004,.12)}}
+  const out=await ctx.startRendering();return encodeMonoWav(out.getChannelData(0),sr)
+ }
+ generateSongBtn.addEventListener('click',async()=>{generateSongBtn.disabled=true;sendSongBtn.disabled=true;songStatus.textContent='VEXORA komponiert Drums, Bass, Akkorde und Melodie lokal …';try{generatedSongBlob=await composeLocalBeat();if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(generatedSongBlob);player.src=audioUrl;player.hidden=false;player.load();playBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type='audio/wav';sendSongBtn.disabled=false;songStatus.textContent='Dein Beat ist fertig! Anhören, als WAV speichern oder an deinen Discord-DM senden.';setStatus('Lokaler VEXORA-Beat erstellt.')}catch(e){songStatus.textContent='Song-Erstellung fehlgeschlagen: '+(e.message||'Unbekannter Fehler')}finally{generateSongBtn.disabled=false}});
+ sendSongBtn.addEventListener('click',async()=>{if(!generatedSongBlob)return;const token=sessionStorage.getItem('vexora-session');if(!token){songStatus.textContent='Bitte zuerst im VEXORA-Dashboard mit Discord verbinden und das Musikstudio erneut öffnen.';return}if(generatedSongBlob.size>8*1024*1024){songStatus.textContent='Die Datei ist für den Discord-Versand zu groß.';return}sendSongBtn.disabled=true;songStatus.textContent='Song wird an deinen eigenen Discord-DM gesendet …';try{const form=new FormData();form.append('file',generatedSongBlob,'VEXORA-Beat.wav');const res=await fetch('https://vexora-discord.dustinleon11.workers.dev/api/music/send',{method:'POST',headers:{Authorization:'Bearer '+token},body:form,credentials:'include'});const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'Discord-Versand fehlgeschlagen (HTTP '+res.status+').');songStatus.textContent='Erfolgreich! VEXORA hat dir den Beat als Discord-DM geschickt.'}catch(e){songStatus.textContent='Versand nicht möglich: '+(e.message||'Bitte später erneut versuchen.')}finally{sendSongBtn.disabled=false}});
+
 })();
 </script>
 </body></html>

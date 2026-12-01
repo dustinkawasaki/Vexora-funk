@@ -443,6 +443,48 @@ async function restoreServerBackup(env,gid,backupId){
  }
  return{rolesRestored,channelsRestored,skipped};
 }
+const SERVER_LOCK_BITS=(1n<<11n)|(1n<<38n)|(1n<<35n)|(1n<<36n);
+async function applyServerTextLockdown(env,gid,settings,cause,details){
+ if(settings.serverLockdown?.active)return{locked:settings.serverLockdown.lockedCount||settings.serverLockdown.channels?.length||0,alreadyActive:true};
+ const channels=await discordApi(env,"/guilds/"+gid+"/channels");
+ const textChannels=(channels||[]).filter(c=>[0,5,15,16].includes(Number(c.type)));
+ const snapshots=textChannels.map(c=>{
+  const o=(c.permission_overwrites||[]).find(x=>x.id===gid&&Number(x.type)===0);
+  return{id:c.id,hadOverwrite:!!o,allow:String(o?.allow||"0"),deny:String(o?.deny||"0")};
+ });
+ settings.serverLockdown={active:true,cause,details:String(details||"").slice(0,500),createdAt:new Date().toISOString(),channels:snapshots,applied:[],lockedCount:0};
+ await saveGuildSettings(env,gid,settings,null);
+ let locked=0;
+ for(let index=0;index<textChannels.length;index++){
+  const channel=textChannels[index],overwrites=[...(channel.permission_overwrites||[])];
+  const old=overwrites.find(x=>x.id===gid&&Number(x.type)===0);
+  const allow=BigInt(old?.allow||"0")&~SERVER_LOCK_BITS,deny=BigInt(old?.deny||"0")|SERVER_LOCK_BITS;
+  const next={id:gid,type:0,allow:allow.toString(),deny:deny.toString()};
+  const updated=old?overwrites.map(x=>x.id===gid&&Number(x.type)===0?next:x):[...overwrites,next];
+  try{await discordApi(env,"/channels/"+channel.id,"PATCH",{permission_overwrites:updated});settings.serverLockdown.applied.push(channel.id);locked++}
+  catch(e){console.log(JSON.stringify({event:"server_lockdown_channel_failed",guild_id:gid,channel_id:channel.id,message:String(e?.message||e).slice(0,140)}))}
+ }
+ settings.serverLockdown.lockedCount=locked;
+ await saveGuildSettings(env,gid,settings,null);
+ return{locked,total:textChannels.length,alreadyActive:false};
+}
+async function restoreServerTextLockdown(env,gid,state){
+ const channels=state?.channels||[];let restored=0,skipped=0;
+ for(const saved of channels){
+  if(!validSnowflake(saved.id))continue;
+  try{
+   const channel=await discordApi(env,"/channels/"+saved.id);
+   if(channel.guild_id!==gid){skipped++;continue}
+   const overwrites=[...(channel.permission_overwrites||[])],index=overwrites.findIndex(x=>x.id===gid&&Number(x.type)===0);
+   if(index<0){skipped++;continue}
+   const current=overwrites[index],allow=(BigInt(current.allow||"0")&~SERVER_LOCK_BITS)|(BigInt(saved.allow||"0")&SERVER_LOCK_BITS),deny=(BigInt(current.deny||"0")&~SERVER_LOCK_BITS)|(BigInt(saved.deny||"0")&SERVER_LOCK_BITS);
+   if(!saved.hadOverwrite&&allow===0n&&deny===0n)overwrites.splice(index,1);
+   else overwrites[index]={...current,allow:allow.toString(),deny:deny.toString()};
+   await discordApi(env,"/channels/"+saved.id,"PATCH",{permission_overwrites:overwrites});restored++;
+  }catch(e){skipped++;console.log(JSON.stringify({event:"server_lockdown_restore_failed",guild_id:gid,channel_id:saved.id,message:String(e?.message||e).slice(0,140)}))}
+ }
+ return{restored,skipped,total:channels.length};
+}
 async function restrictSuspiciousAdmin(env,gid,actorId,settings){
  const guild=await discordApi(env,"/guilds/"+gid);
  if(guild.owner_id===actorId)return{owner:true,removed:[]};
@@ -463,11 +505,12 @@ async function processSecurityIncident(env,gid,actorId,entries,settings){
  const guild=await discordApi(env,"/guilds/"+gid);
  if(!guild?.owner_id||guild.owner_id===actorId)return false;
  const lock=await restrictSuspiciousAdmin(env,gid,actorId,settings);
+ const serverLock=await applyServerTextLockdown(env,gid,settings,"Nuke-Verdacht",entries.length+" Kanal-/Rollenlöschungen innerhalb von 120 Sekunden.");
  const ownerId=guild.owner_id;
  const latest=await latestServerBackup(env,gid).catch(()=>null);
  const details=entries.slice(-8).map(e=>"• "+(AUDIT_EVENT_MAP[e.action_type]?.[1]||"Löschaktion")+" · "+(e.target_id||"Ziel unbekannt")).join("\n");
- const components=[{type:1,components:[...(latest?[{type:2,style:3,label:"Backup wiederherstellen",custom_id:"vexsec:restore:"+gid+":"+latest.id}]:[]),{type:2,style:2,label:"Eingeschränkt lassen",custom_id:"vexsec:keep:"+gid+":"+actorId},{type:2,style:4,label:"Admin freigeben",custom_id:"vexsec:unlock:"+gid+":"+actorId}]}];
- const msg="🚨 **VEXORA SECURITY – NOTFALL**\nEs wurden ungewöhnlich viele Löschaktionen durch einen Nicht-Betreiber erkannt.\n\n**Server:** "+String(guild.name||gid).slice(0,90)+"\n**Admin:** <@"+actorId+">\n**Erkannte Aktionen:** "+entries.length+"\n"+details+"\n\n"+(lock.removed.length?"**Schutz:** "+lock.removed.length+" verwaltbare Berechtigungsrolle(n) vorübergehend entfernt.":"**Schutz:** VEXORA konnte keine verwaltbare Berechtigungsrolle entfernen. Bitte prüfe die Rollen-Hierarchie und Bot-Rechte.")+"\n"+(latest?"**Backup:** "+new Date(latest.created_at).toLocaleString("de-DE"):"⚠️ Noch kein Backup vorhanden. Das erste automatische Wochen-Backup wird am nächsten Backup-Termin erstellt.");
+ const components=[{type:1,components:[...(latest?[{type:2,style:3,label:"Backup wiederherstellen",custom_id:"vexsec:restore:"+gid+":"+latest.id}]:[]),{type:2,style:3,label:"Server freigeben",custom_id:"vexsec:unlockserver:"+gid},{type:2,style:2,label:"Sperre beibehalten",custom_id:"vexsec:keepserver:"+gid},{type:2,style:2,label:"Admin eingeschränkt lassen",custom_id:"vexsec:keep:"+gid+":"+actorId},{type:2,style:4,label:"Admin freigeben",custom_id:"vexsec:unlock:"+gid+":"+actorId}]}];
+ const msg="🚨 **VEXORA SECURITY – NUKE-VERDACHT**\nEs wurden ungewöhnlich viele Kanal-/Rollenlöschungen durch einen Nicht-Betreiber erkannt.\n\n**Server:** "+String(guild.name||gid).slice(0,90)+"\n**Admin:** <@"+actorId+">\n**Erkannte Aktionen:** "+entries.length+"\n"+details+"\n\n"+(lock.removed.length?"**Admin-Schutz:** "+lock.removed.length+" verwaltbare Berechtigungsrolle(n) vorübergehend entfernt.":"**Admin-Schutz:** Keine verwaltbare Berechtigungsrolle konnte entfernt werden. Bitte Rollen-Hierarchie prüfen.")+"\n**Server-Schutz:** Schreibsperre in "+(serverLock.locked||0)+" Textkanälen. Nur der Serverbesitzer kann sie per DM aufheben.\n"+(latest?"**Backup:** "+new Date(latest.created_at).toLocaleString("de-DE"):"⚠️ Noch kein Backup vorhanden. Das erste automatische Wochen-Backup wird am nächsten Backup-Termin erstellt.");
  await dmUser(env,ownerId,msg,components);
  return true;
 }
@@ -505,7 +548,7 @@ async function pollAuditLogNotifications(env){
    const fresh=entries.filter(e=>{try{return BigInt(e.id)>cursor}catch{return false}}).sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1);
    const recent=(settings.securityRecentDeletes||[]).filter(x=>Date.now()-Number(x.at)<120000);
    for(const e of fresh){
-    if([12,32].includes(Number(e.action_type))&&validSnowflake(e.user_id)){
+    if(settings.nukeEnabled!==false&&[12,32].includes(Number(e.action_type))&&validSnowflake(e.user_id)){
      const at=Number((BigInt(e.id)>>22n)+1420070400000n);
      recent.push({actor:e.user_id,action_type:Number(e.action_type),target_id:e.target_id||null,at});
     }
@@ -728,6 +771,15 @@ catch(e){console.log(JSON.stringify({event:"bank_open_failed",message:e.message}
   if(action==="keep"){
    if(parts[3]&&parts[3]!=="0"){const settings=await guildSettings(env,gid);if(settings.securityLockouts?.[parts[3]]){settings.securityLockouts[parts[3]].decision="keep";await saveGuildSettings(env,gid,settings,uid)}}
    return{type:7,data:{content:"Die aktuelle Sicherheitsmaßnahme bleibt bestehen. Du kannst den Admin später über die Freigabe-Schaltfläche wieder freigeben.",components:[],allowed_mentions:{parse:[]}}};
+  }
+  if(action==="unlockserver"){
+   const settings=await guildSettings(env,gid),state=settings.serverLockdown;if(!state?.active)return reply("Für diesen Server ist keine aktive VEXORA-Schreibsperre gespeichert.");
+   const result=await restoreServerTextLockdown(env,gid,state);delete settings.serverLockdown;await saveGuildSettings(env,gid,settings,uid);
+   return{type:7,data:{content:"✅ **Server wieder freigegeben.** Die ursprünglichen @everyone-Schreibrechte wurden in "+result.restored+" von "+result.total+" Kanälen wiederhergestellt. Übersprungen/fehlgeschlagen: "+result.skipped+".",components:[],allowed_mentions:{parse:[]}}};
+  }
+  if(action==="keepserver"){
+   const settings=await guildSettings(env,gid);if(!settings.serverLockdown?.active)return reply("Es ist keine aktive VEXORA-Schreibsperre gespeichert.");settings.serverLockdown.decision="keep";await saveGuildSettings(env,gid,settings,uid);
+   return{type:7,data:{content:"Die serverweite Schreibsperre bleibt aktiv. Nur der Serverbesitzer kann sie später aufheben.",components:[],allowed_mentions:{parse:[]}}};
   }
   return reply("Unbekannte Sicherheitsaktion.");
  }catch(e){console.log(JSON.stringify({event:"security_button_failed",guild_id:gid,message:String(e?.message||e).slice(0,160)}));return{type:7,data:{content:"Die Sicherheitsaktion ist fehlgeschlagen: "+String(e?.message||e).slice(0,180),components:[],allowed_mentions:{parse:[]}}}}

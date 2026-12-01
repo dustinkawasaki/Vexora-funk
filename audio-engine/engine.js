@@ -38,6 +38,53 @@ export class VexoraAudioEngine {
     this.mediaDestination = this.context.createMediaStreamDestination();
     this.limiter.connect(this.mediaDestination);
   }
+  static createStudioMixGraph(ctx, { bpm = 150 } = {}) {
+    const master = ctx.createGain(); master.gain.value = 0.78;
+    const glue = ctx.createDynamicsCompressor();
+    glue.threshold.value = -15; glue.knee.value = 9; glue.ratio.value = 3.5;
+    glue.attack.value = 0.004; glue.release.value = 0.22;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -1.2; limiter.knee.value = 0;
+    limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.09;
+    master.connect(glue).connect(limiter).connect(ctx.destination);
+
+    const beatInput = ctx.createGain(); beatInput.gain.value = 0.78;
+    const beatLow = ctx.createBiquadFilter(); beatLow.type = "highpass"; beatLow.frequency.value = 28;
+    const beatGlue = ctx.createDynamicsCompressor();
+    beatGlue.threshold.value = -17; beatGlue.ratio.value = 2.2;
+    beatInput.connect(beatLow).connect(beatGlue).connect(master);
+
+    const voiceInput = ctx.createGain();
+    const highpass = ctx.createBiquadFilter(); highpass.type = "highpass"; highpass.frequency.value = 82; highpass.Q.value = 0.7;
+    const warmth = ctx.createBiquadFilter(); warmth.type = "lowshelf"; warmth.frequency.value = 180; warmth.gain.value = -1.2;
+    const presence = ctx.createBiquadFilter(); presence.type = "peaking"; presence.frequency.value = 3200; presence.Q.value = 0.9; presence.gain.value = 1.6;
+    const air = ctx.createBiquadFilter(); air.type = "highshelf"; air.frequency.value = 10500; air.gain.value = 1.0;
+    const vocalComp = ctx.createDynamicsCompressor();
+    vocalComp.threshold.value = -23; vocalComp.knee.value = 12; vocalComp.ratio.value = 3.2;
+    vocalComp.attack.value = 0.006; vocalComp.release.value = 0.16;
+    const saturator = ctx.createWaveShaper();
+    const curve = new Float32Array(2048);
+    for (let i=0;i<curve.length;i++) { const x=(i/(curve.length-1))*2-1; curve[i]=Math.tanh(x*1.12)/Math.tanh(1.12); }
+    saturator.curve = curve; saturator.oversample = "4x";
+    const voiceDry = ctx.createGain(); voiceDry.gain.value = 0.94;
+    voiceInput.connect(highpass).connect(warmth).connect(presence).connect(air).connect(vocalComp).connect(saturator);
+    saturator.connect(voiceDry).connect(master);
+
+    // Short room reverb and tempo-synced echo add space without replacing the dry voice.
+    const reverb = ctx.createConvolver(), impulseLength = Math.floor(ctx.sampleRate * 1.15);
+    const impulse = ctx.createBuffer(2, impulseLength, ctx.sampleRate);
+    for (let c=0;c<2;c++) { const data=impulse.getChannelData(c); for(let i=0;i<impulseLength;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/impulseLength,3.8); }
+    reverb.buffer = impulse;
+    const reverbSend = ctx.createGain(); reverbSend.gain.value = 0.095;
+    const reverbReturn = ctx.createGain(); reverbReturn.gain.value = 0.2;
+    saturator.connect(reverbSend).connect(reverb).connect(reverbReturn).connect(master);
+
+    const delay = ctx.createDelay(1.5), feedback = ctx.createGain(), delaySend = ctx.createGain(), delayReturn = ctx.createGain();
+    delay.delayTime.value = Math.max(0.08, Math.min(0.75, (60/Math.max(90,Math.min(180,bpm)))*0.75));
+    feedback.gain.value = 0.19; delaySend.gain.value = 0.07; delayReturn.gain.value = 0.42;
+    saturator.connect(delaySend).connect(delay); delay.connect(delayReturn).connect(master); delay.connect(feedback).connect(delay);
+    return { voiceInput, beatInput, master, limiter };
+  }
   async resume() { if (this.context.state !== "running") await this.context.resume(); }
   setEQ({ lowDb, midDb, highDb } = {}) {
     if (Number.isFinite(lowDb)) this.low.gain.setTargetAtTime(Math.max(-12, Math.min(12, lowDb)), this.context.currentTime, .02);

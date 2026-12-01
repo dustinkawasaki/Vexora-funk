@@ -1,9 +1,11 @@
-import { EmbedBuilder } from "discord.js";
-import { getGuildEnv } from "../config/guildConfig.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "discord.js";
+import { getGuildEnv, getGuildSettings, saveGuildSettings } from "../config/guildConfig.js";
 
 const messageWindows = new Map();
+const guildMessageWindows = new Map();
 const joinWindows = new Map();
 const alertCooldowns = new Map();
+const LOCK_PERMISSIONS = ["SendMessages", "SendMessagesInThreads", "CreatePublicThreads", "CreatePrivateThreads"];
 
 async function alert(guild, env, title, description) {
   const channelId = env.LOG_CHANNEL_ID;
@@ -16,38 +18,138 @@ async function alert(guild, env, title, description) {
   }).catch(() => null);
 }
 
+function lockdownButtons(guildId) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`vexsec:unlockserver:${guildId}`).setLabel("Server freigeben").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`vexsec:keepserver:${guildId}`).setLabel("Schreibsperre beibehalten").setStyle(ButtonStyle.Secondary),
+  )];
+}
+
+async function lockServerTextChannels(guild, settings, cause, details) {
+  if (settings.serverLockdown?.active) return { alreadyActive: true, locked: settings.serverLockdown.channels?.length || 0 };
+  const channels = await guild.channels.fetch().catch(() => null);
+  if (!channels) throw new Error("Kanalliste konnte nicht geladen werden.");
+  const textChannels = [...channels.values()].filter(channel =>
+    channel && !channel.isThread?.() && channel.isTextBased?.() && channel.permissionOverwrites
+  );
+  const snapshots = textChannels.map(channel => {
+    const overwrite = channel.permissionOverwrites.cache.get(guild.id);
+    return {
+      id: channel.id,
+      hadOverwrite: Boolean(overwrite),
+      allow: String(overwrite?.allow?.bitfield ?? 0n),
+      deny: String(overwrite?.deny?.bitfield ?? 0n),
+    };
+  });
+
+  // Save the original permissions before changing anything, so the owner can always undo the lockdown.
+  settings.serverLockdown = {
+    active: true,
+    cause,
+    details: String(details || "").slice(0, 500),
+    createdAt: new Date().toISOString(),
+    channels: snapshots,
+    applied: [],
+  };
+  await saveGuildSettings(guild.id, settings, guild.ownerId);
+
+  let locked = 0;
+  for (const channel of textChannels) {
+    try {
+      await channel.permissionOverwrites.edit(guild.id, {
+        SendMessages: false,
+        SendMessagesInThreads: false,
+        CreatePublicThreads: false,
+        CreatePrivateThreads: false,
+      }, { reason: `VEXORA Schutzmaßnahme: ${cause}` });
+      settings.serverLockdown.applied.push(channel.id);
+      locked++;
+    } catch (error) {
+      console.error("VEXORA: Kanal konnte nicht gesperrt werden:", channel.id, error.message);
+    }
+  }
+  settings.serverLockdown.lockedCount = locked;
+  await saveGuildSettings(guild.id, settings, guild.ownerId);
+
+  const owner = await guild.fetchOwner().catch(() => null);
+  if (owner) {
+    const message = [
+      "🚨 **VEXORA SECURITY – SERVERWEITE SCHREIBSPERRE**",
+      `Server: **${guild.name}**`,
+      `Auslöser: **${cause}**`,
+      details,
+      "",
+      `VEXORA hat ${locked} von ${textChannels.length} Textkanälen für @everyone vorübergehend gesperrt.`,
+      "Vorhandene Staff-Ausnahmen bleiben bestehen, sofern sie über eigene Rollenberechtigungen gesetzt sind.",
+      "",
+      "**Nur du als Serverbesitzer kannst die Sperre über die Schaltfläche wieder aufheben.**",
+    ].filter(Boolean).join("\n");
+    await owner.send({ content: message.slice(0, 1900), components: lockdownButtons(guild.id), allowedMentions: { parse: [] } })
+      .catch(error => console.error("VEXORA: Besitzer-DM zur Schutzmaßnahme fehlgeschlagen:", error.message));
+  }
+  return { locked, total: textChannels.length, alreadyActive: false };
+}
+
 export function attachActivityGuard(client) {
   client.on("messageCreate", async message => {
     if (!message.inGuild() || message.author.bot) return;
-    const env = await getGuildEnv(message.guildId);
-    if (env.VEXORA_SPAM_ENABLED !== "true") return;
+    try {
+      const env = await getGuildEnv(message.guildId);
+      if (env.VEXORA_SPAM_ENABLED !== "true") return;
 
-    const key = `${message.guildId}:${message.author.id}`;
-    const now = Date.now();
-    const recent = (messageWindows.get(key) || []).filter(time => now - time < 7000);
-    recent.push(now);
-    messageWindows.set(key, recent);
-    if (recent.length < 6) return;
+      const now = Date.now();
+      const userKey = `${message.guildId}:${message.author.id}`;
+      const userRecent = (messageWindows.get(userKey) || []).filter(time => now - time < 5_000);
+      userRecent.push(now);
+      messageWindows.set(userKey, userRecent);
 
-    const cooldownKey = `spam:${key}`;
-    if (now - (alertCooldowns.get(cooldownKey) || 0) < 30_000) return;
-    alertCooldowns.set(cooldownKey, now);
-    await alert(message.guild, env, "VEXORA – möglicher Spam", `Mehrere Nachrichten in kurzer Zeit erkannt. Mitglied-ID: ${message.author.id}. Bitte manuell prüfen.`);
+      const guildRecent = (guildMessageWindows.get(message.guildId) || []).filter(entry => now - entry.at < 5_000);
+      guildRecent.push({ at: now, userId: message.author.id });
+      guildMessageWindows.set(message.guildId, guildRecent);
+
+      const uniqueAuthors = new Set(guildRecent.map(entry => entry.userId)).size;
+      const singleUserFlood = userRecent.length >= 12;
+      const serverFlood = guildRecent.length >= 30 && uniqueAuthors >= 3;
+      if (!singleUserFlood && !serverFlood) return;
+
+      const settings = await getGuildSettings(message.guildId);
+      if (settings.serverLockdown?.active) return;
+      const cooldownKey = `spam:${message.guildId}`;
+      if (now - (alertCooldowns.get(cooldownKey) || 0) < 60_000) return;
+      alertCooldowns.set(cooldownKey, now);
+
+      const detail = singleUserFlood
+        ? `Ein Konto hat ${userRecent.length} Nachrichten in 5 Sekunden gesendet (Mitglied-ID: ${message.author.id}).`
+        : `${guildRecent.length} Nachrichten von ${uniqueAuthors} Konten in 5 Sekunden erkannt.`;
+      const result = await lockServerTextChannels(message.guild, settings, "Nachrichten-Spam", detail);
+      await alert(message.guild, env, "VEXORA – Spam-Notfallsperre", `${detail}\nSchreibsperre: ${result.locked ?? result.locked === 0 ? result.locked : 0} Kanäle. Serverbesitzer wurde per DM benachrichtigt.`);
+    } catch (error) {
+      console.error("VEXORA: Spam-Schutz fehlgeschlagen:", error.message);
+    }
   });
 
   client.on("guildMemberAdd", async member => {
-    const env = await getGuildEnv(member.guild.id);
-    if (env.VEXORA_RAID_ENABLED !== "true") return;
+    try {
+      const env = await getGuildEnv(member.guild.id);
+      if (env.VEXORA_RAID_ENABLED !== "true") return;
 
-    const now = Date.now();
-    const recent = (joinWindows.get(member.guild.id) || []).filter(time => now - time < 15_000);
-    recent.push(now);
-    joinWindows.set(member.guild.id, recent);
-    if (recent.length < 6) return;
+      const now = Date.now();
+      const recent = (joinWindows.get(member.guild.id) || []).filter(time => now - time < 15_000);
+      recent.push(now);
+      joinWindows.set(member.guild.id, recent);
+      if (recent.length < 6) return;
 
-    const cooldownKey = `raid:${member.guild.id}`;
-    if (now - (alertCooldowns.get(cooldownKey) || 0) < 60_000) return;
-    alertCooldowns.set(cooldownKey, now);
-    await alert(member.guild, env, "VEXORA – möglicher Join-Raid", `${recent.length} Beitritte in 15 Sekunden erkannt. Es wurden keine Mitglieder automatisch bestraft. Bitte manuell prüfen.`);
+      const cooldownKey = `raid:${member.guild.id}`;
+      if (now - (alertCooldowns.get(cooldownKey) || 0) < 60_000) return;
+      alertCooldowns.set(cooldownKey, now);
+
+      const settings = await getGuildSettings(member.guild.id);
+      if (settings.serverLockdown?.active) return;
+      const detail = `${recent.length} Beitritte innerhalb von 15 Sekunden erkannt.`;
+      const result = await lockServerTextChannels(member.guild, settings, "Join-Raid", detail);
+      await alert(member.guild, env, "VEXORA – Raid-Notfallsperre", `${detail}\nSchreibsperre: ${result.locked ?? 0} Kanäle. Serverbesitzer wurde per DM benachrichtigt.`);
+    } catch (error) {
+      console.error("VEXORA: Raid-Schutz fehlgeschlagen:", error.message);
+    }
   });
 }

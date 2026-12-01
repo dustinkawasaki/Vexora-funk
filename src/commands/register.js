@@ -45,6 +45,7 @@ const commands = [
   new SlashCommandBuilder().setName("fraktion").setDescription("Zeigt die eingerichteten VEXORA-Fraktionen."),
   new SlashCommandBuilder().setName("funk").setDescription("Sendet eine Nachricht in den konfigurierten Funkkanal.")
     .addStringOption(o => o.setName("nachricht").setDescription("Funkmeldung").setRequired(true).setMaxLength(1500)),
+  new SlashCommandBuilder().setName("song").setDescription("Öffnet das VEXORA Musikstudio und den Song-Workflow."),
   new SlashCommandBuilder().setName("vexora-hilfe").setDescription("Zeigt die verfügbaren VEXORA-Befehle."),
 ];
 

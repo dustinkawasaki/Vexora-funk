@@ -82,6 +82,25 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <div class="feature"><strong>Song-Mix & Discord</strong><br><span class="tag ready">WAV-Export</span><p>Auto-getunte Stimme und Instrumental-Beat werden zu einer WAV-Datei gemischt und können per DM versendet werden.</p></div>
 </aside>
 </div>
+
+<section class="panel" id="vexoraAudioEngine" style="grid-column:1/-1;margin-top:18px">
+<h2>⚡ VEXORA Audio Engine · Core v1</h2>
+<p>Neue lokale Audio-Engine mit eigenem Signalweg, EQ, Dynamikbearbeitung und Offline-Beat-Rendering. Keine externe Audio-API und kein Upload.</p>
+<div class="controls" style="margin:14px 0">
+<button class="btn" id="vexora-engine-test" type="button">▶ Engine testen</button>
+<button class="btn secondary" id="vexora-engine-beat" type="button">🥁 Engine-Beat rendern</button>
+<a class="btn secondary" id="vexora-engine-download" href="#" download="VEXORA-Engine-Beat.wav" hidden>↓ WAV speichern</a>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px">
+<label>Low EQ <strong id="vexora-eq-low-value">0 dB</strong><input id="vexora-eq-low" type="range" min="-12" max="12" value="0" style="display:block;width:100%;accent-color:#58d4c3"></label>
+<label>Presence EQ <strong id="vexora-eq-mid-value">0 dB</strong><input id="vexora-eq-mid" type="range" min="-12" max="12" value="0" style="display:block;width:100%;accent-color:#58d4c3"></label>
+<label>Air EQ <strong id="vexora-eq-high-value">0 dB</strong><input id="vexora-eq-high" type="range" min="-12" max="12" value="0" style="display:block;width:100%;accent-color:#58d4c3"></label>
+</div>
+<audio id="vexora-engine-player" controls hidden style="width:100%;margin-top:16px"></audio>
+<div class="status" id="vexora-engine-status" role="status" style="margin-top:12px">Engine-Core geladen, Audio wird erst nach deinem Klick gestartet.</div>
+<p class="hint">Core v1 ist ein eigener, lokaler DSP-Signalweg und ein algorithmischer Synthesizer. Er ist noch kein fertiges professionelles Auto-Tune oder vollständiges Mastering-System. Der bestehende Studio-Generator bleibt vorerst erhalten.</p>
+</section>
+
 </main>
 <script>
 (()=> {
@@ -306,4 +325,5 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 
 })();
 </script>
+<script type="module" src="./audio-engine/studio-ui.js"></script>
 </body></html>

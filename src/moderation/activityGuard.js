@@ -24,6 +24,86 @@ function lockdownButtons(guildId) {
   )];
 }
 
+const MODERATION_PERMISSION_BITS =
+  (1n << 3n)  | // Administrator
+  (1n << 1n)  | // Kick Members
+  (1n << 2n)  | // Ban Members
+  (1n << 4n)  | // Manage Channels
+  (1n << 5n)  | // Manage Guild
+  (1n << 13n) | // Manage Messages
+  (1n << 28n) | // Manage Roles
+  (1n << 29n) | // Manage Webhooks
+  (1n << 34n) | // Manage Threads
+  (1n << 40n);  // Moderate Members
+
+async function pauseModeratorRoles(guild, member, settings, cause) {
+  if (member.id === guild.ownerId) return { skipped: "server_owner", roleIds: [] };
+  settings.securityLockouts = settings.securityLockouts || {};
+  const existing = settings.securityLockouts[member.id];
+  if (existing) return { already: true, roleIds: existing.roleIds || [] };
+
+  const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
+  if (!botMember?.permissions?.has("ManageRoles")) return { skipped: "bot_missing_manage_roles", roleIds: [] };
+
+  const dangerousRoles = [...member.roles.cache.values()].filter(role =>
+    role.id !== guild.id && !role.managed && (BigInt(role.permissions.bitfield) & MODERATION_PERMISSION_BITS) !== 0n
+  );
+  if (!dangerousRoles.length) return { skipped: "no_moderation_roles", roleIds: [] };
+
+  const botTop = botMember.roles.highest.position;
+  if (dangerousRoles.some(role => role.position >= botTop)) {
+    return { skipped: "role_above_bot", roleIds: [] };
+  }
+
+  const roleIds = dangerousRoles.map(role => role.id);
+  const lock = {
+    roleIds,
+    lockedAt: new Date().toISOString(),
+    decision: "pending",
+    cause: String(cause || "Nachrichten-Spam").slice(0, 100),
+    source: "activity_guard",
+    status: "applying",
+  };
+  settings.securityLockouts[member.id] = lock;
+  await saveGuildSettings(guild.id, settings, guild.ownerId);
+
+  try {
+    await member.roles.remove(roleIds, "VEXORA SECURITY: Moderationsrechte wegen bestätigtem Einzelkonto-Spam vorübergehend pausiert");
+  } catch (error) {
+    delete settings.securityLockouts[member.id];
+    await saveGuildSettings(guild.id, settings, guild.ownerId).catch(() => null);
+    throw error;
+  }
+
+  lock.status = "pending";
+  await saveGuildSettings(guild.id, settings, guild.ownerId);
+  return { roleIds, roles: dangerousRoles.map(role => role.name), paused: true };
+}
+
+async function notifyOwnerAboutRoleLockout(guild, member, lockout, details) {
+  if (!lockout?.paused) return false;
+  const owner = await guild.fetchOwner().catch(() => null);
+  if (!owner) return false;
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`vexsec:unlock:${guild.id}:${member.id}`).setLabel("Rechte wiederherstellen").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`vexsec:keep:${guild.id}:${member.id}`).setLabel("Rechte pausiert lassen").setStyle(ButtonStyle.Danger),
+  );
+  const content = [
+    "🚨 **VEXORA SECURITY – MODERATIONSRECHTE PAUSIERT**",
+    `Server: **${guild.name}**`,
+    `Mitglied: <@${member.id}> (${member.user.tag})`,
+    `Auslöser: **${details}**`,
+    "",
+    "VEXORA hat die verwaltbaren Rollen mit Moderations- oder Verwaltungsrechten vorübergehend entfernt.",
+    "Die ursprünglichen Rollen-IDs wurden gespeichert.",
+    "",
+    "**Soll diese Person ihre Rechte zurückbekommen?**",
+    "Nur du als tatsächlicher Serverbesitzer kannst die Entscheidung treffen.",
+  ].join("\n");
+  await owner.send({ content, components: [row], allowedMentions: { parse: [] } });
+  return true;
+}
+
 async function lockServerTextChannels(guild, settings, cause, details) {
   if (settings.serverLockdown?.active) return { alreadyActive: true, locked: settings.serverLockdown.channels?.length || 0 };
   const channels = await guild.channels.fetch().catch(() => null);
@@ -116,7 +196,6 @@ export function attachActivityGuard(client) {
       if (!singleUserFlood && !serverFlood) return;
 
       const settings = await getGuildSettings(message.guildId);
-      if (settings.serverLockdown?.active) return;
       const cooldownKey = `spam:${message.guildId}`;
       if (now - (alertCooldowns.get(cooldownKey) || 0) < 60_000) return;
       alertCooldowns.set(cooldownKey, now);
@@ -124,6 +203,35 @@ export function attachActivityGuard(client) {
       const detail = singleUserFlood
         ? `Ein Konto hat ${userRecent.length} Nachrichten in 5 Sekunden gesendet (Mitglied-ID: ${message.author.id}).`
         : `${guildRecent.length} Nachrichten von ${uniqueAuthors} Konten in 5 Sekunden erkannt.`;
+
+      // Only a clearly identified single-account flood can trigger a staff-role pause.
+      // A multi-account flood or join raid has no reliable individual moderator suspect.
+      let roleLockout = null;
+      if (singleUserFlood) {
+        const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+        if (member) {
+          roleLockout = await pauseModeratorRoles(message.guild, member, settings, "Einzelkonto-Spam");
+          if (roleLockout.paused) {
+            const ownerNotified = await notifyOwnerAboutRoleLockout(
+              message.guild,
+              member,
+              roleLockout,
+              `${userRecent.length} Nachrichten in 5 Sekunden`
+            ).catch(error => {
+              console.error("VEXORA: Besitzer-DM zur Rechte-Sperre fehlgeschlagen:", error.message);
+              return false;
+            });
+            await alert(
+              message.guild,
+              env,
+              "VEXORA – Moderationsrechte pausiert",
+              `Einzelkonto-Spam von Mitglied ${member.id}. Pausierte Rollen: ${roleLockout.roles.join(", ")}. Besitzer-DM: ${ownerNotified ? "gesendet" : "nicht zugestellt"}.`
+            );
+          }
+        }
+      }
+
+      if (settings.serverLockdown?.active) return;
       const result = await lockServerTextChannels(message.guild, settings, "Nachrichten-Spam", detail);
       await alert(message.guild, env, "VEXORA – Spam-Notfallsperre", `${detail}\nSchreibsperre: ${result.locked ?? 0} Kanäle. Besitzer-DM: ${result.ownerNotified ? "gesendet" : "nicht zugestellt"}.`);
     } catch (error) {

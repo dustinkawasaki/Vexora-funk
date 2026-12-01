@@ -1,0 +1,121 @@
+const $=id=>document.getElementById(id);
+const names=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const tracks=[
+ {id:"drums",name:"Drums",type:"drums",instrument:"Kit",volume:.86,pan:0,muted:false,notes:[]},
+ {id:"bass",name:"Bass",type:"melody",instrument:"Sub Bass",volume:.82,pan:0,muted:false,notes:[]},
+ {id:"chords",name:"Chords",type:"melody",instrument:"Warm Synth",volume:.48,pan:0,muted:false,notes:[]},
+ {id:"lead",name:"Lead",type:"melody",instrument:"Rave Lead",volume:.5,pan:0,muted:false,notes:[]},
+ {id:"piano",name:"Piano",type:"melody",instrument:"Piano",volume:.55,pan:0,muted:false,notes:[]}
+];
+const drumRows=[{midi:36,name:"Kick"},{midi:38,name:"Snare"},{midi:42,name:"Closed Hat"},{midi:46,name:"Open Hat"}];
+const instruments=["Kit","Sub Bass","Reese Bass","Warm Synth","Rave Lead","Piano","Pluck","Organ","Pad"];
+let selected="drums",bar=0,bpm=150,previewUrl=null,latestBlob=null,previewAudio=$("dawPreview");
+function note(track,b,s,pitch,len=1,velocity=.8){return {bar:b,step:s,pitch,len,velocity}}
+function addDefaultPatterns(){
+ for(let b=0;b<4;b++){
+  [0,4,8,12].forEach(s=>tracks[0].notes.push(note(tracks[0],b,s,36,1,.95)));
+  [4,12].forEach(s=>tracks[0].notes.push(note(tracks[0],b,s,38,1,.7)));
+  for(let s=0;s<16;s+=2)tracks[0].notes.push(note(tracks[0],b,s,42,1,.32));
+  for(let s=0;s<16;s+=4)tracks[1].notes.push(note(tracks[1],b,s,36,3,.8));
+  [0,8].forEach(s=>[60,64,67].forEach(p=>tracks[2].notes.push(note(tracks[2],b,s,p,4,.45))));
+  [2,6,10,14].forEach((s,i)=>tracks[3].notes.push(note(tracks[3],b,s,[72,76,79,76][i],2,.58)));
+ }
+}
+addDefaultPatterns();
+function selectedTrack(){return tracks.find(t=>t.id===selected)}
+function renderTimeline(){
+ const host=$("dawTimeline");host.replaceChildren();
+ for(const t of tracks){
+  const row=document.createElement("div");row.className="daw-time-row";
+  const label=document.createElement("span");label.className="daw-time-label";label.textContent=t.name;row.append(label);
+  for(let b=0;b<4;b++){const clip=document.createElement("button");clip.type="button";clip.className="daw-clip"+(t.notes.some(n=>n.bar===b)?" active":"");clip.title=t.name+" · Takt "+(b+1);clip.addEventListener("click",()=>{$("dawBar").value=String(b);bar=b;renderGrid()});row.append(clip)}
+  host.append(row);
+ }
+}
+function renderTracks(){
+ const host=$("dawTrackList");host.replaceChildren();
+ for(const t of tracks){
+  const row=document.createElement("button");row.type="button";row.className="daw-track"+(t.id===selected?" selected":"");
+  const dot=document.createElement("span");dot.className="track-dot";
+  const name=document.createElement("span");name.className="track-name";name.textContent=t.name;
+  const state=document.createElement("small");state.textContent=t.muted?"M":t.notes.length+" n";
+  row.append(dot,name,state);row.addEventListener("click",()=>selectTrack(t.id));host.append(row);
+ }
+}
+function selectTrack(id){selected=id;const t=selectedTrack();$("dawSelectedName").textContent=t.name;$("dawSelectedType").textContent=t.type==="drums"?" · Step-Sequencer":" · Piano Roll";$("dawInstrument").value=t.instrument; $("dawVolume").value=Math.round(t.volume*100);$("dawVolumeValue").textContent=Math.round(t.volume*100)+"%";$("dawPan").value=Math.round(t.pan*100);$("dawPanValue").textContent=t.pan===0?"Mitte":t.pan<0?"L "+Math.round(-t.pan*100):"R "+Math.round(t.pan*100);$("dawMute").checked=t.muted;renderTracks();renderGrid()}
+function renderGrid(){
+ const t=selectedTrack(),host=$("dawGrid");host.replaceChildren();
+ const grid=document.createElement("div");grid.className="daw-note-grid";
+ const blank=document.createElement("span");grid.append(blank);
+ for(let s=0;s<16;s++){const h=document.createElement("span");h.className="daw-step-head";h.textContent=String(s+1);grid.append(h)}
+ if(t.type==="drums"){
+  for(const r of drumRows){
+   const label=document.createElement("span");label.className="daw-row-label";label.textContent=r.name;grid.append(label);
+   for(let s=0;s<16;s++){const cell=document.createElement("button");cell.type="button";const active=t.notes.some(n=>n.bar===bar&&n.step===s&&n.pitch===r.midi);cell.className="daw-cell"+(active?" active drum-active":"");cell.setAttribute("aria-label",r.name+" Step "+(s+1));cell.addEventListener("click",()=>{const i=t.notes.findIndex(n=>n.bar===bar&&n.step===s&&n.pitch===r.midi);if(i>=0)t.notes.splice(i,1);else t.notes.push(note(t,bar,s,r.midi,1,.8));renderGrid();renderTimeline();renderTracks()});grid.append(cell)}
+  }
+ }else{
+  for(let row=0;row<12;row++){
+   const midi=72-row,label=document.createElement("span");label.className="daw-row-label";label.textContent=names[((midi%12)+12)%12]+(Math.floor(midi/12)-1);grid.append(label);
+   for(let s=0;s<16;s++){const cell=document.createElement("button");cell.type="button";const active=t.notes.some(n=>n.bar===bar&&n.step===s&&n.pitch===midi);cell.className="daw-cell"+(active?" active":"");cell.setAttribute("aria-label",label.textContent+" Step "+(s+1));cell.addEventListener("click",()=>{const i=t.notes.findIndex(n=>n.bar===bar&&n.step===s&&n.pitch===midi);if(i>=0)t.notes.splice(i,1);else t.notes.push(note(t,bar,s,midi,2,.75));renderGrid();renderTimeline();renderTracks()});grid.append(cell)}
+  }
+ }
+ host.append(grid);
+}
+function midiHz(m){return 440*Math.pow(2,(m-69)/12)}
+function addEnv(ctx,node,gain,t,duration,peak){
+ const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,peak),t+.008);g.gain.setValueAtTime(Math.max(.0002,peak),Math.max(t+.009,t+duration*.65));g.gain.exponentialRampToValueAtTime(.0001,t+duration);node.connect(g).connect(gain);return g;
+}
+function makeNoise(ctx){const b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.25),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function drum(ctx,out,kind,t,beat,vel,noise){
+ if(kind===36){const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(43,t+.14);g.gain.setValueAtTime(.9*vel,t);g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.connect(g).connect(out);o.start(t);o.stop(t+.29)}
+ else {const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=noise;f.type="highpass";f.frequency.value=kind===38?1300:kind===46?5000:7500;const dur=kind===38?.19:kind===46?.16:.055;g.gain.setValueAtTime((kind===38?.38:.16)*vel,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);src.connect(f).connect(g).connect(out);src.start(t);src.stop(t+dur)}
+}
+async function renderBeat(){
+ const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)throw Error("Dein Browser unterstützt den Audio-Export nicht.");
+ const rate=22050,beat=60/bpm,bars=32,duration=bars*4*beat,ctx=new AC(2,Math.ceil(duration*rate),rate),master=ctx.createGain();master.gain.value=.78;
+ const glue=ctx.createDynamicsCompressor();glue.threshold.value=-16;glue.knee.value=9;glue.ratio.value=3.2;glue.attack.value=.004;glue.release.value=.22;
+ const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-1.2;limiter.knee.value=0;limiter.ratio.value=18;limiter.attack.value=.001;limiter.release.value=.09;master.connect(glue).connect(limiter).connect(ctx.destination);
+ const noise=makeNoise(ctx);
+ for(const t of tracks){
+  if(t.muted)continue;
+  const gain=ctx.createGain();gain.gain.value=t.volume;const pan=ctx.createStereoPanner();pan.pan.value=t.pan;gain.connect(pan).connect(master);
+  for(let fullBar=0;fullBar<bars;fullBar++){
+   const patternBar=fullBar%4;
+   for(const n of t.notes){if(n.bar!==patternBar)continue;const at=(fullBar*4+n.step/4)*beat,dur=Math.max(.055,n.len*beat/4),vel=n.velocity;
+    if(t.type==="drums"){drum(ctx,gain,n.pitch,at,beat,vel,noise);continue}
+    const hz=midiHz(n.pitch),inst=t.instrument;
+    if(inst==="Piano"||inst==="Pluck"){
+      const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type=inst==="Piano"?"triangle":"sine";o.frequency.value=hz;f.type="lowpass";f.frequency.value=inst==="Piano"?5200:3600;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vel*(inst==="Piano"?.28:.24)),at+.006);g.gain.exponentialRampToValueAtTime(.0001,at+Math.min(dur,inst==="Piano"?.85:.38));o.connect(f).connect(g).connect(gain);o.start(at);o.stop(at+Math.min(dur,inst==="Piano"?.9:.4));
+    }else{
+      const o=ctx.createOscillator(),f=ctx.createBiquadFilter(),g=ctx.createGain();o.type=inst==="Sub Bass"?"sine":inst==="Reese Bass"||inst==="Rave Lead"?"sawtooth":inst==="Organ"?"square":"triangle";o.frequency.value=hz;f.type="lowpass";f.frequency.value=inst==="Sub Bass"?380:inst==="Reese Bass"?1100:inst==="Pad"?1900:inst==="Rave Lead"?6800:3200;f.Q.value=inst==="Rave Lead"?2.2:.7;g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vel*(inst==="Pad"?.11:.19)),at+.012);g.gain.setValueAtTime(Math.max(.0002,vel*(inst==="Pad"?.11:.19)),Math.max(at+.013,at+dur*.72));g.gain.exponentialRampToValueAtTime(.0001,at+dur);o.connect(f).connect(g).connect(gain);o.start(at);o.stop(at+dur+.01);
+      if(inst==="Reese Bass"||inst==="Rave Lead"){const o2=ctx.createOscillator(),g2=ctx.createGain();o2.type="sawtooth";o2.frequency.value=hz*(inst==="Rave Lead"?1.005:.997);g2.gain.value=vel*.07;o2.connect(g2).connect(gain);o2.start(at);o2.stop(at+dur+.01)}
+    }
+   }
+  }
+ }
+ const rendered=await ctx.startRendering(),left=rendered.getChannelData(0),right=rendered.getChannelData(1),frames=left.length,buffer=new ArrayBuffer(44+frames*4),view=new DataView(buffer);
+ const write=(o,s)=>{for(let i=0;i<s.length;i++)view.setUint8(o+i,s.charCodeAt(i))};
+ write(0,"RIFF");view.setUint32(4,buffer.byteLength-8,true);write(8,"WAVE");write(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,2,true);view.setUint32(24,rate,true);view.setUint32(28,rate*4,true);view.setUint16(32,4,true);view.setUint16(34,16,true);write(36,"data");view.setUint32(40,frames*4,true);
+ for(let i=0,o=44;i<frames;i++){for(const ch of [left,right]){const x=Math.max(-1,Math.min(1,ch[i]));view.setInt16(o,x<0?x*32768:x*32767,true);o+=2}}
+ return new Blob([buffer],{type:"audio/wav"});
+}
+async function preview(){const status=$("dawStatus");status.textContent="Beat wird gerendert …";$("dawPlay").disabled=true;try{latestBlob=await renderBeat();if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(latestBlob);previewAudio.src=previewUrl;previewAudio.hidden=false;await previewAudio.play();status.textContent="Dein Beat läuft. Du kannst ihn jetzt anhören."}catch(e){status.textContent="Audio-Fehler: "+e.message}finally{$("dawPlay").disabled=false}}
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function settings(){return {bpm,style:"hardtek",key:Number($("dawTuneKey").value),scale:$("dawTuneScale").value,tuneAmount:Number($("dawTuneAmount").value)}}
+$("dawBar").addEventListener("change",()=>{bar=Number($("dawBar").value);renderGrid()});
+$("dawBpm").addEventListener("change",()=>{bpm=Math.max(90,Math.min(180,Number($("dawBpm").value)||150));$("dawBpm").value=bpm});
+$("dawAddTrack").addEventListener("click",()=>{const used=tracks.map(t=>t.instrument),inst=instruments.find(x=>x!=="Kit"&&!used.includes(x))||"Rave Lead",id="track-"+(tracks.length+1);tracks.push({id,name:inst+" "+(tracks.length-4),type:"melody",instrument:inst,volume:.55,pan:0,muted:false,notes:[]});renderTimeline();selectTrack(id)});
+$("dawInstrument").addEventListener("change",e=>{selectedTrack().instrument=e.target.value;selectedTrack().name=e.target.value;renderTracks();renderTimeline();$("dawSelectedName").textContent=selectedTrack().name});
+$("dawVolume").addEventListener("input",e=>{selectedTrack().volume=Number(e.target.value)/100;$("dawVolumeValue").textContent=e.target.value+"%";});
+$("dawPan").addEventListener("input",e=>{selectedTrack().pan=Number(e.target.value)/100;$("dawPanValue").textContent=Number(e.target.value)===0?"Mitte":Number(e.target.value)<0?"L "+Math.abs(e.target.value)+"%":"R "+e.target.value+"%"});
+$("dawMute").addEventListener("change",e=>{selectedTrack().muted=e.target.checked;renderTracks();renderTimeline()});
+$("dawPlay").addEventListener("click",preview);
+$("dawStop").addEventListener("click",()=>{previewAudio.pause();previewAudio.currentTime=0;$("dawStatus").textContent="Wiedergabe gestoppt."});
+$("dawExport").addEventListener("click",async()=>{try{$("dawStatus").textContent="WAV wird exportiert …";latestBlob=await renderBeat();download(latestBlob,"VEXORA-Beat.wav");$("dawStatus").textContent="WAV exportiert."}catch(e){$("dawStatus").textContent=e.message}});
+$("dawSaveProject").addEventListener("click",()=>download(new Blob([JSON.stringify({name:"VEXORA Projekt",bpm,tracks},null,2)],{type:"application/json"}),"VEXORA-Projekt.json"));
+$("dawTuneAmount").addEventListener("input",e=>$("dawTuneValue").textContent=e.target.value+"%");
+$("dawUseBeat").addEventListener("click",async()=>{try{$("dawUseBeat").disabled=true;$("dawStatus").textContent="Dein Beat wird vorbereitet …";const blob=await renderBeat();window.dispatchEvent(new CustomEvent("vexora:daw-beat-ready",{detail:{blob,settings:settings()}}));$("dawStatus").textContent="Beat übernommen. Der Song wird jetzt erstellt."}catch(e){$("dawStatus").textContent="Beat konnte nicht übernommen werden: "+e.message}finally{$("dawUseBeat").disabled=false}});
+$("dawClose").addEventListener("click",()=>{previewAudio.pause();window.dispatchEvent(new Event("vexora:daw-close"))});
+const inst=$("dawInstrument");for(const i of instruments){const o=document.createElement("option");o.value=i;o.textContent=i;inst.append(o)}
+window.VexoraDAW={open(){ $("dawStudio").hidden=false;$("songWizard").hidden=true;renderTimeline();selectTrack(selected)},close(){previewAudio.pause();$("dawStudio").hidden=true;$("songWizard").hidden=false},getSettings:settings};
+renderTimeline();selectTrack(selected);

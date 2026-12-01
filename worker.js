@@ -556,7 +556,7 @@ async function pollAuditLogNotifications(env){
    const byActor=new Map();
    for(const e of recent){if(Date.now()-e.at>120000)continue;const list=byActor.get(e.actor)||[];list.push(e);byActor.set(e.actor,list)}
    let securityChanged=false;
-   for(const [actor,list] of byActor){
+   if(settings.nukeEnabled!==false)for(const [actor,list] of byActor){
     if(list.length<4||settings.securityLockouts?.[actor])continue;
     const window=list.filter(x=>Date.now()-x.at<=120000);
     if(window.length<4)continue;

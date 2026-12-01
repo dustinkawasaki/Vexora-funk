@@ -237,6 +237,10 @@ import { saveSong } from "./song-library.js";
   startRecording(){recordBtn.click()},
   stopRecording(){stopBtn.click()},
   createSong(mode='auto',settings={}){
+   if(createVocalSongBtn.disabled){
+    const reason=songQuotaStatus.textContent||"";
+    throw new Error(reason.includes("Bitte zuerst")?"Bitte verbinde zuerst dein Discord-Konto im Dashboard.":reason.includes("Limit")?"Dein Song-Tageslimit ist erreicht oder konnte nicht geprüft werden.": "Song-Erstellung ist momentan gesperrt: "+reason);
+   }
    window.__vexoraBeatMode=mode;
    if(settings.style)songStyle.value=settings.style;
    if(settings.bpm){songBpm.value=String(settings.bpm);songBpm.dispatchEvent(new Event('input'))}

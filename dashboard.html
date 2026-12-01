@@ -124,7 +124,7 @@ main{padding-top:clamp(28px,4vw,54px)}
 <header><a class="brand" href="./">VEXORA <span>BOT</span></a><div style="display:flex;gap:8px;align-items:center"><a class="btn primary" id="loginBtn" href="https://vexora-discord.dustinleon11.workers.dev/auth/login">Konto verbinden</a><a class="btn" href="./">Zur Website</a></div></header>
 <div class="layout">
 <aside><nav class="nav">
-<a class="active" href="#overview">Übersicht</a><a href="./music-studio.html">🎵 Musikstudio · Beat erstellen</a><a id="ownerNav" href="#ownerPanel" style="display:none">Owner-Bereich</a><a href="#modules">Funktionen</a><a href="#setup">Server-Einrichtung</a><a href="#logs">Logs & Kanäle</a><a href="#notifications">DM-Meldungen</a><a href="#protection">Schutzsysteme</a><a href="#moderation">Moderation</a><a href="#team">Team & Rechte</a>
+<a class="active" href="#overview">Übersicht</a><a href="#mySongs">🎵 Meine Songs</a><a href="./music-studio.html">🎵 Musikstudio · Beat erstellen</a><a id="ownerNav" href="#ownerPanel" style="display:none">Owner-Bereich</a><a href="#modules">Funktionen</a><a href="#setup">Server-Einrichtung</a><a href="#logs">Logs & Kanäle</a><a href="#notifications">DM-Meldungen</a><a href="#protection">Schutzsysteme</a><a href="#moderation">Moderation</a><a href="#team">Team & Rechte</a>
 </nav></aside>
 <main>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><p class="muted" style="margin:0 0 5px">VEXORA CONTROL CENTER</p><h1>Dashboard</h1><p class="muted">Verwalte VEXORA-Einstellungen für deinen Discord-Server.</p></div><span class="status" id="connectionStatus"><i class="dot"></i> Nicht angemeldet</span></div>
@@ -135,6 +135,11 @@ main{padding-top:clamp(28px,4vw,54px)}
 <div class="card"><div class="muted">Konfiguration</div><div class="metric" id="configMetric">Noch offen</div><small class="muted">Serverseitig gespeicherte Einstellungen</small></div>
 </section>
 
+<section class="section" id="mySongs">
+ <h2>🎵 Meine VEXORA-Songs</h2>
+ <p>Hier erscheinen Songs, die du im Musikstudio auf diesem Gerät gespeichert hast. Die Bibliothek liegt lokal in diesem Browser und wird nicht automatisch in die Cloud hochgeladen.</p>
+ <div id="dashboardMusicList"><p class="muted">Gespeicherte Songs werden geladen …</p></div>
+</section>
 <section class="section" id="ownerPanel" style="display:none">
 <h2>👑 VEXORA Owner-Control</h2>
 <p>Nur dein festgelegtes Owner-Konto kann diesen Bereich öffnen. Bot-Ränge gelten global für VEXORA – nicht nur für den ausgewählten Discord-Server.</p><div class="section" style="margin-top:18px;background:rgba(7,15,27,.45)">
@@ -327,4 +332,5 @@ document.getElementById("reloadServersBtn").addEventListener("click",connectDisc
 document.getElementById("resetBtn").addEventListener("click",()=>{localStorage.removeItem("vexora-dashboard-draft");apply(defaults);status.textContent="Entwurf zurückgesetzt";document.getElementById("configMetric").textContent="Noch offen";refresh();});
 document.getElementById("serverName").addEventListener("change",()=>{const s=document.getElementById("serverName");document.getElementById("serverMetric").textContent=s.options[s.selectedIndex]?.text||"Nicht gewählt";loadGuildConfig();});refresh();const authParams=new URLSearchParams(location.search);if(authParams.has("auth")){const authResult=authParams.get("auth"),reason=authParams.get("reason");history.replaceState({},document.title,location.pathname);if(authResult==="success"){status.textContent="Discord-Anmeldung erfolgreich – Konto wird geladen …";document.getElementById("connectionNotice").textContent="Discord hat die Anmeldung bestätigt. VEXORA lädt jetzt dein Konto."; }else{const errors={state:"Die Sicherheitsprüfung der Anmeldung ist fehlgeschlagen. Bitte erneut verbinden.",token:"Discord hat den Anmeldetoken nicht bestätigt. Bitte erneut verbinden.",user:"Dein Discord-Konto konnte nach der Anmeldung nicht geladen werden."};const message=errors[reason]||"Die Discord-Anmeldung ist fehlgeschlagen. Bitte erneut verbinden.";status.textContent=message;document.getElementById("connectionNotice").textContent=message;}}connectDiscord();
 </script>  <script src="./update.js" defer></script>
+<script type="module" src="./audio-engine/dashboard-music.js"></script>
 </body></html>

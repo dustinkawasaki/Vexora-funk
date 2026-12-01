@@ -13,6 +13,8 @@ main{max-width:1180px;margin:auto;padding:34px 20px 70px}.eyebrow{color:var(--te
 .wave{height:150px;background:#0a1424;border:1px solid #243955;border-radius:13px;margin:18px 0;display:flex;align-items:center;justify-content:center;overflow:hidden}.wave canvas{width:100%;height:100%}.status{font-size:13px;color:var(--muted);min-height:22px}
 .controls{display:flex;gap:10px;flex-wrap:wrap}.btn{border:0;border-radius:11px;padding:12px 17px;font-weight:800;cursor:pointer;background:linear-gradient(110deg,#83aaff,#58d4c3);color:#071322}.btn.secondary{background:#1b2b43;color:var(--text);border:1px solid #334b6b}.btn:disabled{opacity:.42;cursor:not-allowed}
 audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-top:12px}.feature{padding:15px 0;border-bottom:1px solid #263955}.feature:last-child{border:0}.tag{display:inline-block;font-size:11px;font-weight:800;padding:4px 8px;border-radius:99px;background:#243955;color:#bcd1f2}.tag.ready{background:#123b3b;color:#7ce4d5}
+[hidden]{display:none!important}
+#autoMode[aria-pressed="true"],#advancedMode[aria-pressed="true"]{outline:2px solid #58d4c3;outline-offset:2px}
 @media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:25px 14px 50px}.panel{padding:17px}header{height:62px}}
 </style>
 </head>
@@ -28,7 +30,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <div class="wave"><canvas id="visualizer" aria-label="Audio-Wellenanzeige"></canvas></div>
 <div class="status" id="status" role="status">Bereit – noch keine Aufnahme gestartet.</div>
 <div class="controls">
-<button class="btn" id="record">● Aufnahme starten</button>
+<button class="btn" id="recordButton" type="button">● Aufnahme starten</button>
 <button class="btn secondary" id="stop" disabled>■ Stoppen</button>
 <button class="btn secondary" id="play" disabled>▶ Anhören</button>
 <button class="btn secondary" id="download" disabled>↓ Speichern</button>
@@ -39,7 +41,13 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <div class="hint">Hinweis: Mikrofonzugriff funktioniert nur über HTTPS oder localhost. Beende die Aufnahme, bevor du die Seite verlässt.</div>
 <div class="feature" style="margin-top:22px">
 <h2 id="autotune">🎚️ VEXORA Auto-Tune</h2>
-<p>Die lokale Auto-Director-Funktion analysiert deine Stimme und passt die Korrektur je nach Tonabschnitt an.</p>
+<p>Wähle, wie viel du selbst einstellen möchtest.</p>
+<div class="controls" style="margin:14px 0">
+<button class="btn" id="autoMode" type="button" aria-pressed="true">✨ Lass VEXORA entscheiden</button>
+<button class="btn secondary" id="advancedMode" type="button" aria-pressed="false">⚙️ Erweiterte Einstellungen</button>
+</div>
+<p class="hint" id="modeHint">Automatik ist aktiv: VEXORA verwendet lokale Standardwerte und passt die Korrektur bei gehaltenen Tönen automatisch an. Das ist noch keine Cloud-KI.</p>
+<div id="advancedSettings" hidden>
 <label for="tuneKey">Tonart</label>
 <select id="tuneKey" style="display:block;width:100%;margin:7px 0 14px;padding:11px;border-radius:9px;background:#0b1729;color:#edf4ff;border:1px solid #334b6b">
 <option value="0">C</option><option value="1">C♯ / D♭</option><option value="2">D</option><option value="3">D♯ / E♭</option><option value="4">E</option><option value="5">F</option><option value="6">F♯ / G♭</option><option value="7">G</option><option value="8">G♯ / A♭</option><option value="9">A</option><option value="10">A♯ / B♭</option><option value="11">B</option>
@@ -53,6 +61,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 <label style="display:flex;gap:9px;align-items:center;margin:14px 0"><input id="autoDirector" type="checkbox" checked> <strong>VEXORA Auto-Director – Stärke automatisch variieren</strong></label>
 <div class="hint">Auto-Director erkennt jetzt auch länger gezogene Silben und gehaltene Vokale: Nach einer stabilen Tonhöhe über einen kurzen Zeitraum darf die Korrektur deutlich stärker werden. Bei schnellen Silben und Tonwechseln bleibt sie zurückhaltender. Die Analyse läuft lokal im Browser – das ist noch keine echte KI im Cloudflare Worker. Diese erste DSP-Version ist experimentell und kann hörbare Artefakte erzeugen.</div>
 <div class="controls" style="margin-top:14px"><button class="btn" id="applyTune" disabled>✨ Auto-Tune anwenden</button><button class="btn secondary" id="restoreOriginal" disabled>Original wiederherstellen</button></div>
+</div>
 <div class="status" id="tuneStatus" role="status">Erstelle zuerst eine Aufnahme.</div>
 </div>
 </section>
@@ -67,8 +76,9 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
 </main>
 <script>
 (()=> {
- const recordBtn=document.getElementById('record'),stopBtn=document.getElementById('stop'),playBtn=document.getElementById('play'),downloadBtn=document.getElementById('download');
+ const recordBtn=document.getElementById('recordButton'),stopBtn=document.getElementById('stop'),playBtn=document.getElementById('play'),downloadBtn=document.getElementById('download');
  const status=document.getElementById('status'),player=document.getElementById('player'),canvas=document.getElementById('visualizer'),ctx=canvas.getContext('2d');
+ const autoModeBtn=document.getElementById('autoMode'),advancedModeBtn=document.getElementById('advancedMode'),advancedSettings=document.getElementById('advancedSettings'),modeHint=document.getElementById('modeHint');
  const volumeSlider=document.getElementById('playbackVolume'),volumeValue=document.getElementById('volumeValue');
  const applyTuneBtn=document.getElementById('applyTune'),restoreBtn=document.getElementById('restoreOriginal'),tuneStatus=document.getElementById('tuneStatus'),tuneAmount=document.getElementById('tuneAmount'),tuneAmountValue=document.getElementById('tuneAmountValue');
  let stream=null,recorder=null,chunks=[],audioUrl=null,originalUrl=null,originalBlob=null,audioContext=null,analyser=null,raf=0;
@@ -76,7 +86,11 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
  function resize(){const dpr=window.devicePixelRatio||1;canvas.width=Math.max(1,canvas.clientWidth*dpr);canvas.height=Math.max(1,canvas.clientHeight*dpr)}
  function drawIdle(){cancelAnimationFrame(raf);resize();ctx.clearRect(0,0,canvas.width,canvas.height);ctx.strokeStyle='#58d4c3';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,canvas.height/2);ctx.lineTo(canvas.width,canvas.height/2);ctx.stroke()}
  function draw(){if(!analyser)return;const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.lineWidth=2;ctx.strokeStyle='#82aaff';ctx.beginPath();const step=canvas.width/data.length;for(let i=0;i<data.length;i++){const y=(data[i]/255)*canvas.height;i===0?ctx.moveTo(0,y):ctx.lineTo(i*step,y)}ctx.stroke();raf=requestAnimationFrame(draw)}
- async function start(){recordBtn.disabled=true;setStatus('Mikrofon wird angefragt …');try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('Dieser Browser unterstützt die benötigte Aufnahmefunktion nicht.');stream=await navigator.mediaDevices.getUserMedia({audio:true});audioContext=new(window.AudioContext||window.webkitAudioContext)();analyser=audioContext.createAnalyser();analyser.fftSize=2048;audioContext.createMediaStreamSource(stream).connect(analyser);chunks=[];const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);originalUrl=audioUrl;originalBlob=blob;player.src=audioUrl;applyTuneBtn.disabled=false;restoreBtn.disabled=true;tuneStatus.textContent='Aufnahme bereit für Auto-Tune.';player.hidden=false;playBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type=blob.type;setStatus('Aufnahme fertig. Du kannst sie anhören oder speichern.');stream?.getTracks().forEach(t=>t.stop());stream=null;audioContext?.close();audioContext=null;analyser=null;drawIdle();recordBtn.disabled=false;stopBtn.disabled=true};recorder.start();stopBtn.disabled=false;setStatus('Aufnahme läuft …');draw()}catch(e){recordBtn.disabled=false;setStatus(e.message||'Mikrofonzugriff fehlgeschlagen. Bitte Browser-Berechtigung prüfen.');stream?.getTracks().forEach(t=>t.stop());stream=null}}
+ async function start(){recordBtn.disabled=true;setStatus('Mikrofonberechtigung wird angefragt …');try{
+   if(!window.isSecureContext)throw new Error('Mikrofonzugriff ist nur über eine sichere HTTPS-Verbindung möglich.');
+   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw new Error('Dieser Browser unterstützt die benötigte Aufnahmefunktion nicht. Bitte öffne das Studio in Chrome oder einem aktuellen Browser.');
+   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   audioContext=new(window.AudioContext||window.webkitAudioContext)();await audioContext.resume();analyser=audioContext.createAnalyser();analyser.fftSize=2048;audioContext.createMediaStreamSource(stream).connect(analyser);chunks=[];const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);originalUrl=audioUrl;originalBlob=blob;player.src=audioUrl;applyTuneBtn.disabled=false;restoreBtn.disabled=true;tuneStatus.textContent='Aufnahme bereit für Auto-Tune.';player.hidden=false;playBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type=blob.type;setStatus('Aufnahme fertig. Du kannst sie anhören oder speichern.');stream?.getTracks().forEach(t=>t.stop());stream=null;audioContext?.close();audioContext=null;analyser=null;drawIdle();recordBtn.disabled=false;stopBtn.disabled=true};recorder.start();stopBtn.disabled=false;setStatus('Aufnahme läuft …');draw()}catch(e){recordBtn.disabled=false;const messages={NotAllowedError:'Mikrofonzugriff wurde nicht erlaubt. Bitte in den Website-Einstellungen das Mikrofon freigeben und erneut versuchen.',PermissionDeniedError:'Mikrofonzugriff wurde blockiert. Bitte die Mikrofonberechtigung im Browser freigeben.',NotFoundError:'Es wurde kein Mikrofon gefunden. Bitte prüfe dein angeschlossenes Mikrofon.',NotReadableError:'Das Mikrofon wird gerade von einer anderen App verwendet oder ist nicht verfügbar.',SecurityError:'Der Browser blockiert das Mikrofon, weil die Verbindung nicht sicher ist.'};setStatus(messages[e.name]||e.message||'Mikrofonzugriff fehlgeschlagen. Bitte Berechtigung und Mikrofon prüfen.');stream?.getTracks().forEach(t=>t.stop());stream=null;audioContext?.close();audioContext=null;analyser=null;drawIdle()}}
  
  const SCALE_STEPS={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11]};
  function detectPitch(data,start,rate){
@@ -147,6 +161,24 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
    }finally{ac.close()}
  }
  tuneAmount.addEventListener('input',()=>tuneAmountValue.textContent=tuneAmount.value+'%');
+ function setStudioMode(mode){
+   const advanced=mode==='advanced';
+   advancedSettings.hidden=!advanced;
+   autoModeBtn.setAttribute('aria-pressed',String(!advanced));
+   advancedModeBtn.setAttribute('aria-pressed',String(advanced));
+   if(!advanced){
+     document.getElementById('tuneKey').value='0';
+     document.getElementById('tuneScale').value='minor';
+     tuneAmount.value='75';tuneAmountValue.textContent='75%';
+     document.getElementById('autoDirector').checked=true;
+     modeHint.textContent='Automatik ist aktiv: VEXORA verwendet lokale Standardwerte und passt die Korrektur bei gehaltenen Tönen automatisch an. Das ist noch keine Cloud-KI.';
+   }else{
+     modeHint.textContent='Du hast die Kontrolle: Passe Tonart, Tonleiter, Stärke und Auto-Director selbst an.';
+   }
+ }
+ autoModeBtn.addEventListener('click',()=>setStudioMode('auto'));
+ advancedModeBtn.addEventListener('click',()=>setStudioMode('advanced'));
+ setStudioMode('auto');
  applyTuneBtn.addEventListener('click',async()=>{
    if(!originalBlob)return;applyTuneBtn.disabled=true;restoreBtn.disabled=true;tuneStatus.textContent='VEXORA startet die Tonhöhenanalyse …';
    try{const result=await makeWav(originalBlob);if(audioUrl&&audioUrl!==originalUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(result.blob);player.src=audioUrl;player.load();restoreBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type='audio/wav';tuneStatus.textContent='Fertig! Adaptive Auto-Tune-Korrektur angewendet. Erkannte langgezogene Stellen: '+result.sustainedSections+'. In diesen Passagen wurde stärker korrigiert.';setStatus('Auto-Tune-Version ist bereit.')}

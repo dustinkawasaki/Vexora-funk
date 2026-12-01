@@ -150,7 +150,7 @@ export function attachActivityGuard(client) {
       if (settings.serverLockdown?.active) return;
       const detail = `${recent.length} Beitritte innerhalb von 15 Sekunden erkannt.`;
       const result = await lockServerTextChannels(member.guild, settings, "Join-Raid", detail);
-      await alert(member.guild, env, "VEXORA – Raid-Notfallsperre", `${detail}\nSchreibsperre: ${result.locked ?? 0} Kanäle. Serverbesitzer wurde per DM benachrichtigt.`);
+      await alert(member.guild, env, "VEXORA – Raid-Notfallsperre", `${detail}\nSchreibsperre: ${result.locked ?? 0} Kanäle. Besitzer-DM: ${result.ownerNotified ? "gesendet" : "nicht zugestellt"}.`);
     } catch (error) {
       console.error("VEXORA: Raid-Schutz fehlgeschlagen:", error.message);
     }

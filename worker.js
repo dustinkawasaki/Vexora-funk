@@ -493,14 +493,25 @@ async function restrictSuspiciousAdmin(env,gid,actorId,settings){
  const byId=new Map(roles.map(r=>[r.id,r]));
  const bot=await discordApi(env,"/guilds/"+gid+"/members/"+botUser.id);
  const botTop=Math.max(0,...(bot.roles||[]).map(id=>byId.get(id)?.position||0));
- const critical=(1n<<3n)|(1n<<4n)|(1n<<2n)|(1n<<1n)|(1n<<5n)|(1n<<28n)|(1n<<29n);
+ const critical=(1n<<3n)|(1n<<1n)|(1n<<2n)|(1n<<4n)|(1n<<5n)|(1n<<13n)|(1n<<28n)|(1n<<29n)|(1n<<34n)|(1n<<40n);
  const remove=(member.roles||[]).filter(id=>{const r=byId.get(id);return r&&!r.managed&&r.position<botTop&&(BigInt(r.permissions||"0")&critical)!==0n});
  if(!remove.length)return{owner:false,removed:[],unmanageable:true};
  settings.securityLockouts=settings.securityLockouts||{};
  if(settings.securityLockouts[actorId])return{owner:false,removed:settings.securityLockouts[actorId].roleIds||[],already:true};
- await discordApi(env,"/guilds/"+gid+"/members/"+actorId,"PATCH",{roles:(member.roles||[]).filter(id=>!remove.includes(id))});
- settings.securityLockouts[actorId]={roleIds:remove,lockedAt:new Date().toISOString(),decision:"pending"};
- return{owner:false,removed};
+ const lock={roleIds:remove,lockedAt:new Date().toISOString(),decision:"pending",source:"nuke_audit",status:"applying"};
+ settings.securityLockouts[actorId]=lock;
+ // Persist the exact role IDs before changing Discord, so a failed process can still recover them.
+ await saveGuildSettings(env,gid,settings,guild.owner_id);
+ try{
+  await discordApi(env,"/guilds/"+gid+"/members/"+actorId,"PATCH",{roles:(member.roles||[]).filter(id=>!remove.includes(id))});
+  lock.status="pending";
+  await saveGuildSettings(env,gid,settings,guild.owner_id);
+  return{owner:false,removed};
+ }catch(error){
+  delete settings.securityLockouts[actorId];
+  await saveGuildSettings(env,gid,settings,guild.owner_id).catch(()=>null);
+  throw error;
+ }
 }
 async function processSecurityIncident(env,gid,actorId,entries,settings){
  const guild=await discordApi(env,"/guilds/"+gid);

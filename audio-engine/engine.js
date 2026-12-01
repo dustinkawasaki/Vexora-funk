@@ -38,7 +38,7 @@ export class VexoraAudioEngine {
     this.mediaDestination = this.context.createMediaStreamDestination();
     this.limiter.connect(this.mediaDestination);
   }
-  static createStudioMixGraph(ctx, { bpm = 150 } = {}) {
+  static createStudioMixGraph(ctx, { bpm = 150, musicStyle = "hardtek", vocalStyle = "auto", autoVocal = true } = {}) {
     const master = ctx.createGain(); master.gain.value = 0.78;
     const glue = ctx.createDynamicsCompressor();
     glue.threshold.value = -15; glue.knee.value = 9; glue.ratio.value = 3.5;
@@ -55,16 +55,27 @@ export class VexoraAudioEngine {
     beatInput.connect(beatLow).connect(beatGlue).connect(master);
 
     const voiceInput = ctx.createGain();
-    const highpass = ctx.createBiquadFilter(); highpass.type = "highpass"; highpass.frequency.value = 82; highpass.Q.value = 0.7;
-    const warmth = ctx.createBiquadFilter(); warmth.type = "lowshelf"; warmth.frequency.value = 180; warmth.gain.value = -1.2;
-    const presence = ctx.createBiquadFilter(); presence.type = "peaking"; presence.frequency.value = 3200; presence.Q.value = 0.9; presence.gain.value = 1.6;
-    const air = ctx.createBiquadFilter(); air.type = "highshelf"; air.frequency.value = 10500; air.gain.value = 1.0;
+    // Style-aware vocal presets: these are practical DSP starting points, not a substitute for a studio engineer.
+    const selectedVocalStyle = autoVocal ? (vocalStyle === "auto" ? musicStyle : vocalStyle) : "natural";
+    const presets = {
+      hardtek: { hp: 92, warmth: -1.8, presence: 2.2, air: 0.7, threshold: -25, ratio: 3.8, drive: 1.16, reverb: 0.055, delay: 0.105 },
+      techno:  { hp: 82, warmth: -1.0, presence: 1.8, air: 1.5, threshold: -23, ratio: 3.3, drive: 1.10, reverb: 0.105, delay: 0.14 },
+      hardstyle:{ hp: 90, warmth: -1.5, presence: 2.4, air: 1.1, threshold: -25, ratio: 3.8, drive: 1.15, reverb: 0.085, delay: 0.12 },
+      rap:     { hp: 88, warmth: -0.5, presence: 2.5, air: 1.3, threshold: -27, ratio: 4.2, drive: 1.08, reverb: 0.035, delay: 0.055 },
+      chill:   { hp: 65, warmth: 0.5, presence: 1.0, air: 2.0, threshold: -20, ratio: 2.5, drive: 1.03, reverb: 0.20, delay: 0.20 },
+      natural: { hp: 75, warmth: 0.0, presence: 1.0, air: 0.5, threshold: -20, ratio: 2.4, drive: 1.02, reverb: 0.04, delay: 0.025 }
+    };
+    const preset = presets[selectedVocalStyle] || presets.natural;
+    const highpass = ctx.createBiquadFilter(); highpass.type = "highpass"; highpass.frequency.value = preset.hp; highpass.Q.value = 0.7;
+    const warmth = ctx.createBiquadFilter(); warmth.type = "lowshelf"; warmth.frequency.value = 180; warmth.gain.value = preset.warmth;
+    const presence = ctx.createBiquadFilter(); presence.type = "peaking"; presence.frequency.value = 3200; presence.Q.value = 0.9; presence.gain.value = preset.presence;
+    const air = ctx.createBiquadFilter(); air.type = "highshelf"; air.frequency.value = 10500; air.gain.value = preset.air;
     const vocalComp = ctx.createDynamicsCompressor();
-    vocalComp.threshold.value = -23; vocalComp.knee.value = 12; vocalComp.ratio.value = 3.2;
+    vocalComp.threshold.value = preset.threshold; vocalComp.knee.value = 12; vocalComp.ratio.value = preset.ratio;
     vocalComp.attack.value = 0.006; vocalComp.release.value = 0.16;
     const saturator = ctx.createWaveShaper();
     const curve = new Float32Array(2048);
-    for (let i=0;i<curve.length;i++) { const x=(i/(curve.length-1))*2-1; curve[i]=Math.tanh(x*1.12)/Math.tanh(1.12); }
+    for (let i=0;i<curve.length;i++) { const x=(i/(curve.length-1))*2-1; curve[i]=Math.tanh(x*preset.drive)/Math.tanh(preset.drive); }
     saturator.curve = curve; saturator.oversample = "4x";
     const voiceDry = ctx.createGain(); voiceDry.gain.value = 0.94;
     const voicePan = ctx.createStereoPanner(); voicePan.pan.value = 0;
@@ -76,15 +87,15 @@ export class VexoraAudioEngine {
     const impulse = ctx.createBuffer(2, impulseLength, ctx.sampleRate);
     for (let c=0;c<2;c++) { const data=impulse.getChannelData(c); for(let i=0;i<impulseLength;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/impulseLength,3.8); }
     reverb.buffer = impulse;
-    const reverbSend = ctx.createGain(); reverbSend.gain.value = 0.095;
+    const reverbSend = ctx.createGain(); reverbSend.gain.value = preset.reverb;
     const reverbReturn = ctx.createGain(); reverbReturn.gain.value = 0.2;
     saturator.connect(reverbSend).connect(reverb).connect(reverbReturn).connect(master);
 
     const delay = ctx.createDelay(1.5), feedback = ctx.createGain(), delaySend = ctx.createGain(), delayReturn = ctx.createGain();
     delay.delayTime.value = Math.max(0.08, Math.min(0.75, (60/Math.max(90,Math.min(180,bpm)))*0.75));
-    feedback.gain.value = 0.19; delaySend.gain.value = 0.07; delayReturn.gain.value = 0.42;
+    feedback.gain.value = 0.19; delaySend.gain.value = preset.delay; delayReturn.gain.value = 0.42;
     saturator.connect(delaySend).connect(delay); delay.connect(delayReturn).connect(master); delay.connect(feedback).connect(delay);
-    return { voiceInput, voicePan, beatInput, master, limiter };
+    return { voiceInput, voicePan, beatInput, master, limiter, vocalPreset: selectedVocalStyle };
   }
   async resume() { if (this.context.state !== "running") await this.context.resume(); }
   setEQ({ lowDb, midDb, highDb } = {}) {

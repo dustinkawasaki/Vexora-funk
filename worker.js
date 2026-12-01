@@ -320,6 +320,10 @@ export class VexoraMusicQuota {
 async function musicQuotaApi(req, env, consume = false) {
   const session = await openSession(req, env);
   if (!session?.user?.id || !validSnowflake(session.user.id)) return apiJson(req, { error: "not_authenticated" }, 401);
+  // Unlimited music access is granted only to the verified Discord OAuth account of the VEXORA owner.
+  if (session.user.id === "1574504593495429250") {
+    return apiJson(req, { ok: true, owner: true, unlimited: true, limit: null, used: null, remaining: null }, 200);
+  }
   if (!env.MUSIC_QUOTA) return apiJson(req, { error: "music_quota_not_configured" }, 503);
   const id = env.MUSIC_QUOTA.idFromName("discord-user:" + session.user.id);
   const stub = env.MUSIC_QUOTA.get(id);

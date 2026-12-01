@@ -281,11 +281,13 @@ $("wizardBpm").addEventListener("input",()=>{$("wizardBpmValue").textContent=$("
 function startCreate(mode,settings={}){
  if(!window.VexoraStudio){$("wizardBeatStatus").textContent="Songstudio wird noch geladen. Bitte kurz warten.";return}
  showStep("progress");progressBar.style.width="12%";progressText.textContent="VEXORA bereitet Stimme und Beat vor …";
- try{window.VexoraStudio.createSong(mode,settings)}catch(err){progressText.textContent=err.message;showStep("beat")}
+ try{window.VexoraStudio.createSong(mode,settings)}catch(err){$("wizardBeatStatus").textContent=err.message;showStep("beat")}
 }
 $("wizardAuto").addEventListener("click",()=>startCreate("auto"));
 $("wizardCustom").addEventListener("click",()=>{$("customBeatSettings").hidden=false;$("wizardBeatStatus").textContent="Stelle deinen Beat ein und starte anschließend die Song-Erstellung."});
 $("wizardCreateCustom").addEventListener("click",()=>startCreate("custom",{style:$("wizardStyle").value,bpm:Number($("wizardBpm").value),key:Number($("wizardKey").value),scale:$("wizardScale").value}));
+const hiddenRecordStatus=$("status");
+if(hiddenRecordStatus)new MutationObserver(()=>{if(!$("recordActions").hidden)sourceStatus.textContent=hiddenRecordStatus.textContent||"Mikrofonstatus wird geladen …"}).observe(hiddenRecordStatus,{childList:true,subtree:true,characterData:true});
 const legacyStatus=$("songStatus");
 if(legacyStatus){new MutationObserver(()=>{const t=legacyStatus.textContent||"";progressText.textContent=t;progressBar.style.width=/fertig|erstellt/i.test(t)?"100%":/mix|Songdatei/i.test(t)?"82%":/Beat|komponiert/i.test(t)?"58%":/analysiert|korrigiert/i.test(t)?"36%":"18%";if(/Fertig!|Dein Beat ist fertig!/i.test(t)&&window.VexoraStudio.getSongBlob()){const blob=window.VexoraStudio.getSongBlob();if(songObjectUrl)URL.revokeObjectURL(songObjectUrl);songObjectUrl=URL.createObjectURL(blob);$("wizardSongPlayer").src=songObjectUrl;$("wizardResultStatus").textContent=t;showStep("result")}else if(/fehlgeschlagen|nicht möglich/i.test(t)){progressText.textContent=t;showStep("beat")}}).observe(legacyStatus,{childList:true,subtree:true,characterData:true})}
 $("wizardSaveDashboard").addEventListener("click",async()=>{

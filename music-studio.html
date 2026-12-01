@@ -106,6 +106,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
   <button class="btn" id="dawPlay" type="button">▶ Beat anhören</button>
   <button class="btn secondary" id="dawStop" type="button">■ Stop</button>
   <label>Tempo <input id="dawBpm" type="number" min="90" max="180" value="150"> BPM</label>
+  <label>Notenlänge <select id="dawNoteLength"><option value="1">1 Step</option><option value="2" selected>2 Steps</option><option value="4">4 Steps</option><option value="8">8 Steps</option></select></label>
   <label>Pattern <select id="dawBar"><option value="0">Takt 1</option><option value="1">Takt 2</option><option value="2">Takt 3</option><option value="3">Takt 4</option></select></label>
   <button class="btn secondary" id="dawAddTrack" type="button">＋ Instrument-Spur</button>
  </div>
@@ -130,6 +131,7 @@ audio{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-
    <label>Lautstärke <input id="dawVolume" type="range" min="0" max="100" value="80"><strong id="dawVolumeValue">80%</strong></label>
    <label>Panorama <input id="dawPan" type="range" min="-100" max="100" value="0"><strong id="dawPanValue">Mitte</strong></label>
    <label class="daw-check"><input id="dawMute" type="checkbox"> Spur stummschalten</label>
+   <label id="dawVoiceOffsetWrap">Stimme startet nach <select id="dawVoiceOffset"><option value="0">0 Takten</option><option value="1">1 Takt</option><option value="2">2 Takten</option><option value="4" selected>4 Takten</option><option value="8">8 Takten</option></select></label>
   </section>
   <section class="daw-mixer daw-vocal">
    <div class="daw-panel-title">Vocal FX · Auto-Tune</div>

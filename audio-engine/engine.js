@@ -67,8 +67,9 @@ export class VexoraAudioEngine {
     for (let i=0;i<curve.length;i++) { const x=(i/(curve.length-1))*2-1; curve[i]=Math.tanh(x*1.12)/Math.tanh(1.12); }
     saturator.curve = curve; saturator.oversample = "4x";
     const voiceDry = ctx.createGain(); voiceDry.gain.value = 0.94;
+    const voicePan = ctx.createStereoPanner(); voicePan.pan.value = 0;
     voiceInput.connect(highpass).connect(warmth).connect(presence).connect(air).connect(vocalComp).connect(saturator);
-    saturator.connect(voiceDry).connect(master);
+    saturator.connect(voiceDry).connect(voicePan).connect(master);
 
     // Short room reverb and tempo-synced echo add space without replacing the dry voice.
     const reverb = ctx.createConvolver(), impulseLength = Math.floor(ctx.sampleRate * 1.15);
@@ -83,7 +84,7 @@ export class VexoraAudioEngine {
     delay.delayTime.value = Math.max(0.08, Math.min(0.75, (60/Math.max(90,Math.min(180,bpm)))*0.75));
     feedback.gain.value = 0.19; delaySend.gain.value = 0.07; delayReturn.gain.value = 0.42;
     saturator.connect(delaySend).connect(delay); delay.connect(delayReturn).connect(master); delay.connect(feedback).connect(delay);
-    return { voiceInput, beatInput, master, limiter };
+    return { voiceInput, voicePan, beatInput, master, limiter };
   }
   async resume() { if (this.context.state !== "running") await this.context.resume(); }
   setEQ({ lowDb, midDb, highDb } = {}) {

@@ -23,6 +23,20 @@ jobs:
       - name: Validate Worker syntax
         run: node --check worker.js
 
+      - name: Notify members that an update is starting
+        env:
+          SETUP_SECRET: ${{ secrets.SETUP_SECRET }}
+        run: |
+          if [ -z "$SETUP_SECRET" ]; then
+            echo "::error::GitHub secret SETUP_SECRET is missing."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://vexora-discord.dustinleon11.workers.dev/internal/update/notify" \
+            -H "Content-Type: application/json" \
+            -H "X-Setup-Secret: $SETUP_SECRET" \
+            --data '{"event":"started"}'
+
       - name: Deploy Worker to Cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -32,3 +46,39 @@ jobs:
             exit 1
           fi
           npx --yes wrangler@4 deploy --keep-vars
+
+      - name: Verify Worker health
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error "https://vexora-discord.dustinleon11.workers.dev/health" >/tmp/vexora-health.json; then
+              cat /tmp/vexora-health.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::VEXORA Worker health check failed."
+          exit 1
+
+      - name: Notify members that the update is complete
+        if: success()
+        env:
+          SETUP_SECRET: ${{ secrets.SETUP_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://vexora-discord.dustinleon11.workers.dev/internal/update/notify" \
+            -H "Content-Type: application/json" \
+            -H "X-Setup-Secret: $SETUP_SECRET" \
+            --data '{"event":"success"}'
+
+      - name: Notify developer if deployment fails
+        if: failure()
+        env:
+          SETUP_SECRET: ${{ secrets.SETUP_SECRET }}
+        run: |
+          if [ -n "$SETUP_SECRET" ]; then
+            curl --fail-with-body --silent --show-error \
+              -X POST "https://vexora-discord.dustinleon11.workers.dev/internal/update/notify" \
+              -H "Content-Type: application/json" \
+              -H "X-Setup-Secret: $SETUP_SECRET" \
+              --data '{"event":"failed"}' || true
+          fi

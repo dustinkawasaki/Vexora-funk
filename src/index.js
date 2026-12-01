@@ -70,7 +70,7 @@ async function sendSongMenu(target, ephemeral = false) {
     new ButtonBuilder().setLabel("Auto-Tune öffnen").setStyle(ButtonStyle.Link).setURL(MUSIC_STUDIO_URL + "#autotune")
   );
   const payload = {
-    content: "🎵 **VEXORA Musikstudio**\nWähle deinen nächsten Schritt. Deine eigene Stimme wird lokal im Browser aufgenommen; es wird keine fremde Stimme geklont. Auto-Tune und Aufnahme kannst du im Studio ausprobieren. Ein vollständiger Beat-/Song-Generator ist noch in Entwicklung.",
+    content: "🎵 **VEXORA Musikstudio**\nNimm deine Stimme auf oder komponiere einen eigenen Instrumental-Beat direkt auf deinem Gerät. Du kannst die WAV-Datei speichern und mit deinem Discord-Konto per Knopfdruck an deinen eigenen DM senden. Die Komposition nutzt lokale Synthesizer-Regeln – keine kostenpflichtige Cloud-KI und kein Stimmenklonen.",
     components: [row],
     allowedMentions: { parse: [] }
   };

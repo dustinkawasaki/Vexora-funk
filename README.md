@@ -73,6 +73,7 @@ Ein dauerhaft verbundener Discord-Gateway-Bot benötigt einen Prozess, der durch
 
 ## Grenzen
 
+- Für vollständigen Nuke-/Raid-Schutz braucht die Bot-Rolle mindestens „Audit-Log einsehen“, „Kanäle verwalten“ und „Rollen verwalten“; der Einladungslink fordert zusätzlich die für Moderation, Logs und Nachrichten nötigen Rechte an.
 - Der Bot kann nur Aktionen ausführen, für die er auf dem jeweiligen Server Rechte besitzt.
 - Spam- und Raid-Erkennung melden verdächtige Aktivität; sie bannen oder kicken niemanden automatisch.
 - Discord-Bulk-Delete überspringt Nachrichten, die älter als 14 Tage sind.

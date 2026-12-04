@@ -1,4 +1,5 @@
 import { VexoraAudioEngine } from "./engine.js";
+import { finalizeAudioBuffer } from "./mastering.js";
 import { saveSong } from "./song-library.js";
 import "./daw.js";
 (()=> {
@@ -177,7 +178,9 @@ import "./daw.js";
    }
   }
   const voiceSrc=ctx.createBufferSource();voiceSrc.buffer=vocalBuf;voiceSrc.connect(graph.voiceInput);voiceSrc.start(offset);
-  const rendered=await ctx.startRendering(),left=rendered.getChannelData(0),right=rendered.getChannelData(1);
+  const rendered=await ctx.startRendering();
+  finalizeAudioBuffer(rendered, -1, 1.8);
+  const left=rendered.getChannelData(0),right=rendered.getChannelData(1);
   return encodeStereoWav(left,right,sr);
  }
  async function composeLocalBeat(voiceInfo=null){
@@ -201,7 +204,7 @@ import "./daw.js";
    for(let step=0;step<8;step++)if(rand()<(chorus?.94:verse?.68:.38)){const d=scale[Math.floor(rand()*scale.length)],m=key+d+72+(style==='hardtek'?12:0)+(rand()>.72?12:0);tone(440*Math.pow(2,(m-69)/12),start+step*beat/2,style==='chill'?.38:.19,style==='hardtek'?'sawtooth':'triangle',chorus?.06:.038,.004,.12)}
    if(chorus&&style!=='chill')for(let h=0;h<8;h++)noise(start+h*beat/2,.025,.025,7800);
   }
-  const out=await ctx.startRendering();return encodeMonoWav(out.getChannelData(0),sr)
+  const out=await ctx.startRendering();finalizeAudioBuffer(out, -1, 1.8);return encodeMonoWav(out.getChannelData(0),sr)
  }
  async function refreshSongQuota(){const token=sessionStorage.getItem('vexora-session');if(!token){songQuotaStatus.textContent='Bitte zuerst im Dashboard mit Discord verbinden. Tageslimit: 3 Songs.';generateSongBtn.disabled=true;createVocalSongBtn.disabled=true;return}try{const r=await fetch('https://vexora-discord.dustinleon11.workers.dev/api/music/quota',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Limit konnte nicht geladen werden');if(d.unlimited){songQuotaStatus.textContent='👑 Owner-Modus aktiv: unbegrenzt viele Generierungen.';generateSongBtn.disabled=false;createVocalSongBtn.disabled=false}else{songQuotaStatus.textContent='Heute verwendet: '+d.used+' / '+d.limit+' Songs · Noch verfügbar: '+d.remaining;generateSongBtn.disabled=d.remaining<=0;createVocalSongBtn.disabled=d.remaining<=0}}catch(e){songQuotaStatus.textContent='Limitprüfung nicht verfügbar: '+e.message+' · Generierung bleibt gesperrt.';generateSongBtn.disabled=true;createVocalSongBtn.disabled=true}}
 

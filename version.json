@@ -1,6 +1,6 @@
 {
-  "version": "1.1.4",
-  "releaseNotes": "Sicherheitsupdate: Spam- und Raid-Schutz standardmäßig aktiv, Nuke-Schutz mit Trusted-IDs und Migration bestehender Server, KI-Beleidigungsfilter nur nach manueller Aktivierung, verbesserte Filter-Meldekanäle und Server-Filterstufen, automatisches Offline-Mastering im Musikstudio sowie aktualisierte Bot-Einladungsrechte.",
-  "publishedAt": "2026-12-04T12:00:00.000Z",
+  "version": "1.1.5",
+  "releaseNotes": "Automatische Dashboard-Updates ohne manuelles Herunterladen oder Update-Schaltfläche. Zustimmungen zu Nutzungsrichtlinien und Datenschutz bleiben pro Fassung gespeichert und werden nur bei geänderten Fassungen erneut abgefragt.",
+  "publishedAt": "2026-12-04T12:42:27.572Z",
   "updatedAt": "2026-12-04"
 }

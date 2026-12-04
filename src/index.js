@@ -390,7 +390,7 @@ client.on(Events.InteractionCreate, async interaction => {
       const botMember = interaction.guild.members.me;
       const employmentAction = ["einstellen","feuern"].includes(name);
       if (!employmentAction && !canManageTarget(member, target, botMember)) return reply(interaction, "Sicherheitsstopp: Dieses Mitglied steht auf gleicher/höherer Rollenebene oder kann nicht verwaltet werden.");
-      if (employmentAction && (target.id === interaction.user.id || target.id === interaction.guild.ownerId || botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0)) {
+      if (employmentAction && (target.id === interaction.user.id || target.id === interaction.guild.ownerId || (member.id !== interaction.guild.ownerId && member.roles.highest.comparePositionTo(target.roles.highest) <= 0) || botMember.roles.highest.comparePositionTo(target.roles.highest) <= 0)) {
         return reply(interaction, "Sicherheitsstopp: Dieses Mitglied kann durch die Leitstelle nicht verwaltet werden.");
       }
       if (name === "ban" && !isOwner(member, guildEnv)) return reply(interaction, "Bannen ist nur Ownern erlaubt.");

@@ -558,6 +558,7 @@ async function pollAuditLogNotifications(env){
    if(!settings.auditLogCursor){settings.auditLogCursor=newest;await saveGuildSettings(env,gid,settings,validSnowflake(recipient)?recipient:"1574504593495429250");continue}
    const cursor=BigInt(settings.auditLogCursor);
    const fresh=entries.filter(e=>{try{return BigInt(e.id)>cursor}catch{return false}}).sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1);
+   const nukeEnabled=settings.securityDefaultsVersion!==1||settings.nukeEnabled!==false;
    const recent=(settings.securityRecentDeletes||[]).filter(x=>Date.now()-Number(x.at)<120000);
    for(const e of fresh){
     if(nukeEnabled&&[12,32].includes(Number(e.action_type))&&validSnowflake(e.user_id)){
@@ -567,7 +568,6 @@ async function pollAuditLogNotifications(env){
    }
    const byActor=new Map();
    for(const e of recent){if(Date.now()-e.at>120000)continue;const list=byActor.get(e.actor)||[];list.push(e);byActor.set(e.actor,list)}
-   const nukeEnabled=settings.securityDefaultsVersion!==1||settings.nukeEnabled!==false;
    let securityChanged=false;
    const trustedActors=new Set(String(settings.trustedUserIds||"").split(",").map(x=>x.trim()).filter(validSnowflake));
    if(nukeEnabled)for(const [actor,list] of byActor){

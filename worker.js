@@ -567,7 +567,7 @@ async function pollAuditLogNotifications(env){
    }
    const byActor=new Map();
    for(const e of recent){if(Date.now()-e.at>120000)continue;const list=byActor.get(e.actor)||[];list.push(e);byActor.set(e.actor,list)}
-   const nukeEnabled=settings.securityDefaultsVersion!==1||nukeEnabled;
+   const nukeEnabled=settings.securityDefaultsVersion!==1||settings.nukeEnabled!==false;
    let securityChanged=false;
    const trustedActors=new Set(String(settings.trustedUserIds||"").split(",").map(x=>x.trim()).filter(validSnowflake));
    if(nukeEnabled)for(const [actor,list] of byActor){

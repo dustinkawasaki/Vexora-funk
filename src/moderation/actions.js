@@ -18,7 +18,7 @@ function makeId(action, channelId, messageId, userId, reportId) {
 async function authorizedMember(interaction) {
   const member = await interaction.guild?.members.fetch(interaction.user.id);
   const env = await getGuildEnv(interaction.guildId);
-  return member && hasStaffRole(member, env) ? { member, env } : null;
+  return member && (hasStaffRole(member, env) || isOwner(member, env)) ? { member, env } : null;
 }
 
 async function editReport(interaction, reportId, content) {
@@ -94,10 +94,7 @@ export async function handleModerationButton(interaction) {
       if (target) await target.send("Du hast eine Verwarnung vom VEXORA-Team erhalten. Bitte beachte die Serverregeln.").catch(() => null);
       await editReport(interaction, reportId, `**Verwarnung ausgesprochen**\nSpieler-ID: ${userId}\nTeammitglied: <@${interaction.user.id}>\nGrund: ${reason}`);
     } else if (action === "ignore") {
-      const channel = await guild.channels.fetch(channelId).catch(() => null);
-      const original = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
-      if (original) await original.delete();
-      await editReport(interaction, reportId, `**Meldung wurde ignoriert**\nSpieler-ID: ${userId}\nGeprüft von: <@${interaction.user.id}>\nDie gemeldete Nachricht wurde gelöscht; der ursprüngliche Hinweis bleibt im Teamkanal erhalten.`);
+      await editReport(interaction, reportId, `**Meldung wurde ignoriert**\nSpieler-ID: ${userId}\nGeprüft von: <@${interaction.user.id}>\nDie Originalnachricht blieb unverändert.`);
     } else if (action === "kick") {
       const target = await guild.members.fetch(userId);
       if (!guild.members.me?.permissions.has(PermissionsBitField.Flags.KickMembers)) throw new Error("Dem Bot fehlt die Berechtigung Mitglieder kicken.");

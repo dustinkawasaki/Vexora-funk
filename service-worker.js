@@ -1,4 +1,4 @@
-const CACHE = "vexora-pwa-v15";
+const CACHE = "vexora-pwa-v16";
 const CORE = [
   "./",
   "./index.html",
@@ -9,51 +9,22 @@ const CORE = [
   "./version.json"
 ];
 
-async function cacheCore(onProgress = () => {}) {
+async function cacheCore() {
   const cache = await caches.open(CACHE);
-  let completed = 0;
   for (const asset of CORE) {
     const url = new URL(asset, self.registration.scope);
-    const request = new Request(url.href, { cache: "reload" });
-    const response = await fetch(request);
-    if (!response.ok) throw new Error("Download fehlgeschlagen: " + asset);
+    const response = await fetch(new Request(url.href, { cache: "reload" }));
+    if (!response.ok) throw new Error("Update-Datei konnte nicht geladen werden: " + asset);
     await cache.put(url.href, response.clone());
-    completed++;
-    onProgress({
-      completed,
-      total: CORE.length,
-      percent: Math.max(1, Math.round(completed / CORE.length * 100)),
-      asset
-    });
-    await new Promise(resolve => setTimeout(resolve, 130));
   }
 }
 
 self.addEventListener("install", event => {
-  event.waitUntil(cacheCore());
-  // Die neue Version bleibt waiting, bis der Nutzer das Update startet.
-});
-
-self.addEventListener("message", event => {
-  if (!event.data) return;
-  if (event.data.type === "PREPARE_UPDATE") {
-    const source = event.source;
-    event.waitUntil((async () => {
-      try {
-        await cacheCore(progress => source?.postMessage({
-          type: "UPDATE_PROGRESS",
-          ...progress
-        }));
-        source?.postMessage({ type: "UPDATE_READY" });
-      } catch (error) {
-        source?.postMessage({
-          type: "UPDATE_FAILED",
-          message: String(error?.message || error)
-        });
-      }
-    })());
-  }
-  if (event.data.type === "SKIP_WAITING") self.skipWaiting();
+  event.waitUntil((async () => {
+    await cacheCore();
+    // Neue Version wird ohne manuelle Bestätigung aktiviert.
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", event => {
@@ -80,9 +51,6 @@ self.addEventListener("fetch", event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-
-    // Critical update files are always checked on the server first.
-    // The cache is only an offline fallback.
     if (criticalFile || request.mode === "navigate") {
       try {
         const response = await fetch(request, { cache: "no-store" });
@@ -105,12 +73,8 @@ self.addEventListener("fetch", event => {
 
     const cached = await cache.match(request, { ignoreSearch: true });
     if (cached) return cached;
-    try {
-      const response = await fetch(request);
-      if (response && response.ok) await cache.put(request, response.clone());
-      return response;
-    } catch (error) {
-      throw error;
-    }
+    const response = await fetch(request);
+    if (response && response.ok) await cache.put(request, response.clone());
+    return response;
   })());
 });

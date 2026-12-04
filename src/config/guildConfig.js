@@ -34,6 +34,7 @@ export async function getGuildEnv(guildId) {
   return {
     ...process.env,
     LOG_CHANNEL_ID: settings.logChannel || process.env.LOG_CHANNEL_ID || "",
+    FILTER_REVIEW_CHANNEL_ID: settings.filterReviewChannel || settings.logChannel || process.env.LOG_CHANNEL_ID || "",
     WELCOME_CHANNEL_ID: settings.welcomeChannel || process.env.WELCOME_CHANNEL_ID || "",
     GOODBYE_CHANNEL_ID: settings.goodbyeChannel || process.env.GOODBYE_CHANNEL_ID || "",
     FUNK_CHANNEL_ID: settings.funkChannel || process.env.FUNK_CHANNEL_ID || "",
@@ -41,8 +42,9 @@ export async function getGuildEnv(guildId) {
     VEXORA_DISPATCHER_ROLE_IDS: settings.dispatcherRole || process.env.VEXORA_DISPATCHER_ROLE_IDS || "",
     VEXORA_LOGS_ENABLED: settings.logsEnabled === false ? "false" : "true",
     VEXORA_FILTER_ENABLED: settings.filterEnabled === true ? "true" : "false",
-    VEXORA_SPAM_ENABLED: settings.spamEnabled === true ? "true" : "false",
-    VEXORA_RAID_ENABLED: settings.raidEnabled === true ? "true" : "false",
+    VEXORA_SPAM_ENABLED: settings.spamEnabled !== false ? "true" : "false",
+    VEXORA_RAID_ENABLED: settings.raidEnabled !== false ? "true" : "false",
+    VEXORA_NUKE_ENABLED: settings.nukeEnabled !== false ? "true" : "false",
     VEXORA_WELCOME_ENABLED: settings.welcomeEnabled === true ? "true" : "false",
     PROMOTE_PERMISSION: settings.promotePermission === "administrator" ? "administrator" : "manage_roles",
   };

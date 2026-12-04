@@ -15,8 +15,9 @@ Discord-Bot und Dashboard für VEXORA.
 - Funk: `/funk` sendet in den konfigurierten Funkkanal
 - Willkommens- und Abschiedsnachrichten
 - Logs für Beitritte, Austritte, gelöschte/bearbeitete Nachrichten, Bans, Rollen und Kanäle
-- KI-Beleidigungsfilter prüft Nachrichten automatisch auf mögliche Beleidigungen, Mobbing und Hassrede und meldet Treffer zur Teamprüfung
-- Spam- und Raid-Schutz erkennen ungewöhnliche Aktivität und senden Teamhinweise; es gibt keine automatische Bestrafung
+- KI-Beleidigungsfilter ist standardmäßig deaktiviert und muss pro Server ausdrücklich aktiviert werden; Treffer werden zur manuellen Teamprüfung gemeldet, ohne automatische Strafe
+- Spam-Schutz und Raid-Schutz sind standardmäßig aktiviert; Spam wird nur gemeldet, während eine erkannte Beitrittswelle mit mehreren sehr neuen Konten eine rückgängig machbare Schreibsperre auslösen kann
+- Nuke-Schutz ist standardmäßig aktiviert und prüft Discord-Audit-Logs minütlich; ab vier Kanal-/Rollenlöschungen desselben Akteurs innerhalb von zwei Minuten kann VEXORA verwaltbare Adminrechte pausieren und eine rückgängig machbare Schreibsperre setzen; vertrauenswürdige IDs werden ausgenommen
 - Owner-/Moderator-Zugriff und Prüfung der Rollen-Hierarchie
 
 ## Globale Verwarnungen
@@ -60,7 +61,7 @@ Diese Variablen müssen im privaten Host-Dashboard gesetzt werden:
 
 Die Slash-Befehle werden nach dem Start in allen Servern registriert, auf denen VEXORA installiert ist. Beim Hinzufügen des Bots zu einem weiteren Server werden sie dort ebenfalls registriert.
 
-Die im Dashboard gespeicherten Kanal-, Moderatorrollen- und Filterwerte überschreiben die entsprechenden Standardwerte für den ausgewählten Server. Der KI-Filter nutzt Cloudflare Workers AI und sendet Nachrichteninhalte zur Klassifikation an Cloudflare. Er meldet nur mögliche Treffer; Moderatoren entscheiden manuell. Das Workers-AI-Free-Kontingent ist begrenzt und kann bei Überschreitung auf Paid-Tarifen kostenpflichtig werden.
+Die im Dashboard gespeicherten Kanal-, Moderatorrollen- und Filterwerte überschreiben die entsprechenden Standardwerte für den ausgewählten Server. Der KI-Filter ist standardmäßig ausgeschaltet. Wenn ein Server-Owner ihn ausdrücklich aktiviert, sendet VEXORA Nachrichteninhalte zur Klassifikation an Cloudflare Workers AI und meldet mögliche Treffer an den konfigurierten Filter-Meldekanal. Es gibt keine automatische Strafe; Moderatoren entscheiden manuell. Das Workers-AI-Free-Kontingent ist begrenzt und kann bei Überschreitung je nach Cloudflare-Tarif kostenpflichtig werden. Der Spam-Schutz meldet nur; der Raid-Schutz sperrt erst bei mindestens acht Beitritten in 15 Sekunden, sechs unterschiedlichen Konten und mindestens vier Konten, die jünger als sieben Tage sind. Der Nuke-Schutz läuft über den minütlichen Cloudflare-Cron-Trigger und benötigt Audit-Log-Zugriff sowie passende Bot-Berechtigungen.
 
 Aktiviere im Discord Developer Portal die Intents `Server Members Intent` und `Message Content Intent`. Für die KI-Direktnachrichten müssen `VEXORA_AI_BRIDGE_URL` und `VEXORA_AI_BRIDGE_SECRET` im Gateway-Host gesetzt sein. Das Secret muss zusätzlich als Worker-Secret `VEXORA_AI_BRIDGE_SECRET` hinterlegt sein. Verwende für beide Hosts dasselbe zufällige, lange Geheimnis und veröffentliche es niemals. Die Bot-Rolle muss oberhalb der Rollen liegen, die sie verwalten soll. Vergib nur notwendige Discord-Berechtigungen.
 

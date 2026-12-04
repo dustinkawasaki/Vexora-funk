@@ -30,7 +30,7 @@ let commandsReady = false;
 let clientReadyForGuildAlerts = false;
 const setupCommandState = new Map();
 const aiDmCooldown = new Map();
-const developerIds = () => (process.env.VEXORA_DEVELOPER_IDS || "").split(",").map(id => id.trim()).filter(id => /^\\d{17,20}$/.test(id));
+const developerIds = () => (process.env.VEXORA_DEVELOPER_IDS || "").split(",").map(id => id.trim()).filter(id => /^\d{17,20}$/.test(id));
 
 async function updateBotPresence() {
   const count = client.guilds.cache.size;

@@ -614,7 +614,7 @@ async function pollUpdateNotifications(env){
   if(!validSnowflake(gid)||settings.lastUpdateNotifiedVersion===version)continue;
   let sent=false;
   const note=String(release.releaseNotes||"Neue Funktionen und Verbesserungen.").replace(/[\r\n]+/g," ").slice(0,700);
-  const message="🚀 **Neues VEXORA-Update verfügbar!**\n**Version "+version+"**\n"+note+"\n\nDashboard öffnen und auf „Jetzt aktualisieren“ drücken: https://dustinkawasaki.github.io/Vexora-funk/dashboard.html";
+  const message="🚀 **Neues VEXORA-Update verfügbar!**\n**Version "+version+"**\n"+note+"\n\nDas Dashboard aktualisiert sich automatisch. Öffne es einfach wie gewohnt: https://dustinkawasaki.github.io/Vexora-funk/dashboard.html";
   try{
    const guild=await discordApi(env,"/guilds/"+gid);
    if(validSnowflake(guild?.owner_id)){

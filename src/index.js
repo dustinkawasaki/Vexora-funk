@@ -60,6 +60,53 @@ async function notifyDevelopersAboutGuild(guild) {
   }
 }
 
+async function sendGuildWelcome(guild) {
+  const guide = [
+    "🤖 **Willkommen bei VEXORA Bot!**",
+    "Hier ist dein Schnellstart für den Server.",
+    "",
+    "**Jederzeit:** `/help` – alle wichtigen Befehle und Erklärungen.",
+    "",
+    "**KI und Nachrichten:**",
+    "• `/ai chat` – privater KI-Chat",
+    "• `/ai ankuendigungskanal` – Ankündigungskanal für diesen Server festlegen (Server-Admin)",
+    "• `/ai dm-anmelden` – freiwillige globale Nachrichten per DM aktivieren",
+    "• `/ai dm-abmelden` – jederzeit abmelden",
+    "• `/ai global` – nur für den VEXORA-Bot-Inhaber",
+    "",
+    "**Leitstelle:** Nutze `/setup leitstelle`, falls die Einrichtung für diesen Server freigeschaltet ist.",
+    "Weitere Funktionen und Rechte findest du über `/help`.",
+    "",
+    "-# VEXORA Bot – automatische Begrüßung"
+  ].join("\n");
+  const owner = await guild.fetchOwner().catch(() => null);
+  if (owner) {
+    await owner.send({ content: guide, allowedMentions: { parse: [] } }).catch(error => {
+      console.error("VEXORA: Willkommens-DM an Server-Owner fehlgeschlagen:", error.message);
+    });
+  }
+  const botMember = guild.members.me || await guild.members.fetchMe().catch(() => null);
+  if (!botMember) return;
+  const candidates = [
+    guild.systemChannel,
+    ...guild.channels.cache.filter(channel => channel.isTextBased() && typeof channel.send === "function" && !channel.isThread()).values()
+  ].filter(Boolean);
+  const target = candidates.find(channel => {
+    const permissions = channel.permissionsFor(botMember);
+    return permissions?.has([PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.SendMessages]);
+  });
+  if (target) {
+    await target.send({
+      content: "👋 **VEXORA Bot ist jetzt auf diesem Server!**\n\nStarte mit `/help` für die Befehlsübersicht. Server-Admins können den Ankündigungskanal mit `/ai ankuendigungskanal` festlegen. Mitglieder können globale DMs freiwillig mit `/ai dm-anmelden` aktivieren oder sich mit `/ai dm-abmelden` abmelden.\n\n-# VEXORA Bot – automatische Begrüßung",
+      allowedMentions: { parse: [] }
+    }).catch(error => {
+      console.error("VEXORA: Begrüßungsnachricht im Serverkanal fehlgeschlagen:", error.message);
+    });
+  } else {
+    console.log("VEXORA: Kein beschreibbarer Begrüßungskanal gefunden für", guild.id);
+  }
+}
+
 const MUSIC_STUDIO_URL = "https://dustinkawasaki.github.io/Vexora-funk/music-studio.html";
 function isSongRequest(text) {
   return /(?:^|\b)(?:erstelle|mach|mache|baue)\s+(?:mir\s+)?(?:einen?\s+)?song|song\s+(?:erstellen|machen|produzieren)|musikstudio/i.test(text);
@@ -133,6 +180,7 @@ client.once(Events.ClientReady, async ready => {
 });
 client.on(Events.GuildCreate, async guild => {
   await updateBotPresence();
+  await sendGuildWelcome(guild);
   if (clientReadyForGuildAlerts) await notifyDevelopersAboutGuild(guild);
   if (!commandsReady) return;
   try {
@@ -268,6 +316,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isButton() && await handleModerationButton(interaction)) return;
     if (!interaction.isChatInputCommand()) return;
     const name = interaction.commandName;
+    if (name === "help") return reply(interaction, "🤖 **VEXORA Bot – Hilfe & Schnellstart**\n\n**KI und globale Nachrichten**\n• `/ai chat` – privater KI-Chat\n• `/ai global` – nur für den Bot-Inhaber: Nachricht formulieren, Versandart wählen, Vorschau bestätigen\n• `/ai ankuendigungskanal` – Server-Admin legt den Ankündigungskanal fest\n• `/ai dm-anmelden` – globale DMs freiwillig aktivieren\n• `/ai dm-abmelden` – jederzeit abmelden\n\n**Leitstelle und Roleplay**\n• `/setup leitstelle` – Leitstellen-Rolle einrichten (falls freigeschaltet)\n• `/job`, `/einstempeln`, `/ausstempeln` – Beruf und Dienststatus\n• `/balance`, `/bank`, `/überweisen` – Eurokonto und Bank\n• `/einstellen`, `/feuern`, `/befördern`, `/degradieren` – Personalverwaltung mit passenden Rechten\n\n**Moderation und Support**\n• `/kick`, `/ban`, `/warn`, `/clear` – Moderation mit erforderlichen Rechten\n• `/vexora support` – private Supportanfrage\n\nNicht jeder Befehl ist auf jedem Server freigeschaltet. Nutze `/help` jederzeit erneut für diese Übersicht.");
     if (name === "song") return sendSongMenu(interaction, true);
     if (name === "setup") {
       if (!interaction.guildId) return reply(interaction, "Die Einrichtung funktioniert nur auf einem Discord-Server.");

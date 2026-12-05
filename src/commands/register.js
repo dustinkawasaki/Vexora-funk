@@ -48,7 +48,7 @@ const commands = [
   new SlashCommandBuilder().setName("song").setDescription("Öffnet das VEXORA Musikstudio und den Song-Workflow."),
   new SlashCommandBuilder().setName("ai").setDescription("VEXORA-KI: Aktion als Text eingeben.")
     .addStringOption(o => o.setName("aktion").setDescription("Zum Beispiel chat, global, ankuendigung, dm-anmelden").setRequired(true).setMaxLength(40))
-    .addChannelOption(o => o.setName("kanal").setDescription("Zielkanal für Ankündigung oder globale Kanal-Einstellung").addChannelTypes(0).setRequired(false)),
+    .addChannelOption(o => o.setName("kanal").setDescription("Optionaler Zielkanal für die globale Nachricht").addChannelTypes(0, 5).setRequired(false)),
   new SlashCommandBuilder().setName("help").setDescription("Zeigt die VEXORA-Befehle und erklärt den Einstieg."),
   new SlashCommandBuilder().setName("vexora-hilfe").setDescription("Zeigt die verfügbaren VEXORA-Befehle."),
 ];

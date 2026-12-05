@@ -61,6 +61,12 @@ async function notifyDevelopersAboutGuild(guild) {
 }
 
 async function sendGuildWelcome(guild) {
+  try {
+    const existingSettings = await getGuildSettings(guild.id);
+    await saveGuildSettings(guild.id, existingSettings, null);
+  } catch (error) {
+    console.error("VEXORA: Server-Grundeinstellungen konnten beim Beitritt nicht gespeichert werden:", error.message);
+  }
   const guide = [
     "🤖 **Willkommen bei VEXORA Bot!**",
     "Hier ist dein Schnellstart für den Server.",

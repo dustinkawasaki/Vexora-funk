@@ -68,12 +68,9 @@ async function sendGuildWelcome(guild) {
     "**Jederzeit:** `/help` – alle wichtigen Befehle und Erklärungen.",
     "",
     "**KI und Nachrichten:**",
-    "• `/ai chat` – privater KI-Chat",
-    "• `/ai ankuendigungskanal` – Ankündigungskanal für diesen Server festlegen (Server-Admin)",
-    "• `/ai dm-anmelden` – freiwillige globale Nachrichten per DM aktivieren",
-    "• `/ai dm-abmelden` – jederzeit abmelden",
-    "• `/ai global` – nur für den VEXORA-Bot-Inhaber",
-    "",
+    "• Ein einziger Befehl: `/ai` – danach im Feld `aktion` zum Beispiel `chat`, `global`, `ankuendigung`, `ankuendigungskanal`, `dm-anmelden` oder `dm-abmelden` eingeben.",
+    "• Für `ankuendigung` zusätzlich den Zielkanal auswählen; nur der Serverbesitzer darf die eigene Server-Ankündigung erstellen.",
+    "• `global` ist ausschließlich für den VEXORA-Bot-Inhaber freigegeben.",    "",
     "**Leitstelle:** Nutze `/setup leitstelle`, falls die Einrichtung für diesen Server freigeschaltet ist.",
     "Weitere Funktionen und Rechte findest du über `/help`.",
     "",
@@ -316,7 +313,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isButton() && await handleModerationButton(interaction)) return;
     if (!interaction.isChatInputCommand()) return;
     const name = interaction.commandName;
-    if (name === "help") return reply(interaction, "🤖 **VEXORA Bot – Hilfe & Schnellstart**\n\n**KI und Ankündigungen**\n• `/ai chat` – privater KI-Chat\n• `/ai server-ankuendigung kanal:#...` – nur der Serverbesitzer erstellt mit der KI eine Ankündigung für seinen eigenen Server; Vorschau vor Veröffentlichung\n• `/ai global` – nur für den VEXORA-Bot-Inhaber: globale Nachricht vorbereiten und Versandart wählen\n• `/ai ankuendigungskanal` – Server-Admin legt den Kanal für globale VEXORA-Mitteilungen fest\n• `/ai dm-anmelden` und `/ai dm-abmelden` – freiwillige globale DMs aktivieren/deaktivieren\n\n**Leitstelle und Roleplay**\n• `/setup leitstelle` – Leitstellen-Rolle einrichten (falls freigeschaltet)\n• `/job`, `/einstempeln`, `/ausstempeln` – Beruf und Dienststatus\n• `/balance`, `/bank`, `/überweisen` – Eurokonto und Bank\n• `/einstellen`, `/feuern`, `/befördern`, `/degradieren` – Personalverwaltung mit passenden Rechten\n\n**Moderation und Support**\n• `/kick`, `/ban`, `/warn`, `/clear` – Moderation mit erforderlichen Rechten\n• `/vexora support` – private Supportanfrage\n\nNicht jeder Befehl ist auf jedem Server freigeschaltet. Nutze `/help` jederzeit erneut für diese Übersicht.");
+    if (name === "help") return reply(interaction, "🤖 **VEXORA Bot – Hilfe & Schnellstart**\n\n**KI und Ankündigungen**\n• `/ai` – nur ein KI-Slash-Befehl. Im Feld `aktion` gibst du `chat`, `global`, `ankuendigung`, `ankuendigungskanal`, `dm-anmelden` oder `dm-abmelden` ein.\n• Bei `ankuendigung` zusätzlich den Zielkanal auswählen; nur der Serverbesitzer darf eine Ankündigung im eigenen Server vorbereiten.\n• `global` ist ausschließlich für den VEXORA-Bot-Inhaber.\n\n**Leitstelle und Roleplay**\n• `/setup leitstelle` – Leitstellen-Rolle einrichten (falls freigeschaltet)\n• `/job`, `/einstempeln`, `/ausstempeln` – Beruf und Dienststatus\n• `/balance`, `/bank`, `/überweisen` – Eurokonto und Bank\n• `/einstellen`, `/feuern`, `/befördern`, `/degradieren` – Personalverwaltung mit passenden Rechten\n\n**Moderation und Support**\n• `/kick`, `/ban`, `/warn`, `/clear` – Moderation mit erforderlichen Rechten\n• `/vexora support` – private Supportanfrage\n\nNicht jeder Befehl ist auf jedem Server freigeschaltet. Nutze `/help` jederzeit erneut für diese Übersicht.");
     if (name === "song") return sendSongMenu(interaction, true);
     if (name === "setup") {
       if (!interaction.guildId) return reply(interaction, "Die Einrichtung funktioniert nur auf einem Discord-Server.");

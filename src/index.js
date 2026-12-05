@@ -68,7 +68,7 @@ async function sendGuildWelcome(guild) {
     "**Jederzeit:** `/help` – alle wichtigen Befehle und Erklärungen.",
     "",
     "**KI und Nachrichten:**",
-    "• Ein einziger Befehl: `/ai` – danach im Feld `aktion` zum Beispiel `chat`, `global`, `ankuendigung`, `ankuendigungskanal`, `dm-anmelden` oder `dm-abmelden` eingeben.",
+    "• Ein einziger Befehl: `/ai` – danach im Feld `aktion` zum Beispiel `chat`, `global`, `ankuendigung`, `ankuendigungskanal`, `dm-anmelden` oder `dm-abmelden` eingeben. Entwickler, Serverbesitzer und internes Bot-Team sind automatisch angemeldet; eine Abmeldung bleibt möglich.",
     "• Für `ankuendigung` zusätzlich den Zielkanal auswählen; nur der Serverbesitzer darf die eigene Server-Ankündigung erstellen.",
     "• `global` ist ausschließlich für den VEXORA-Bot-Inhaber freigegeben.",    "",
     "**Leitstelle:** Nutze `/setup leitstelle`, falls die Einrichtung für diesen Server freigeschaltet ist.",
@@ -94,7 +94,7 @@ async function sendGuildWelcome(guild) {
   });
   if (target) {
     await target.send({
-      content: "👋 **VEXORA Bot ist jetzt auf diesem Server!**\n\nStarte mit `/help` für die Befehlsübersicht. Server-Admins können den Ankündigungskanal mit `/ai ankuendigungskanal` festlegen. Mitglieder können globale DMs freiwillig mit `/ai dm-anmelden` aktivieren oder sich mit `/ai dm-abmelden` abmelden.\n\n-# VEXORA Bot – automatische Begrüßung",
+      content: "👋 **VEXORA Bot ist jetzt auf diesem Server!**\n\nStarte mit `/help` für die Befehlsübersicht. Server-Admins können den Ankündigungskanal mit `/ai ankuendigungskanal` festlegen. Entwickler, Serverbesitzer und internes VEXORA-Bot-Team sind für globale DMs automatisch angemeldet; sie können sich wie alle anderen mit `/ai dm-abmelden` abmelden. Andere Mitglieder melden sich mit `/ai dm-anmelden` freiwillig an.\n\n-# VEXORA Bot – automatische Begrüßung",
       allowedMentions: { parse: [] }
     }).catch(error => {
       console.error("VEXORA: Begrüßungsnachricht im Serverkanal fehlgeschlagen:", error.message);

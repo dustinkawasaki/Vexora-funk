@@ -46,6 +46,13 @@ const commands = [
   new SlashCommandBuilder().setName("funk").setDescription("Sendet eine Nachricht in den konfigurierten Funkkanal.")
     .addStringOption(o => o.setName("nachricht").setDescription("Funkmeldung").setRequired(true).setMaxLength(1500)),
   new SlashCommandBuilder().setName("song").setDescription("Öffnet das VEXORA Musikstudio und den Song-Workflow."),
+  new SlashCommandBuilder().setName("ai").setDescription("VEXORA-KI und globale Nachrichten.")
+    .addSubcommand(sub => sub.setName("chat").setDescription("Öffnet den privaten VEXORA-KI-Chat."))
+    .addSubcommand(sub => sub.setName("global").setDescription("Öffnet das Formular für eine globale KI-Nachricht."))
+    .addSubcommand(sub => sub.setName("ankuendigungskanal").setDescription("Legt den Ankündigungskanal dieses Servers fest.")
+      .addChannelOption(o => o.setName("kanal").setDescription("Textkanal für globale VEXORA-Ankündigungen").addChannelTypes(0).setRequired(true)))
+    .addSubcommand(sub => sub.setName("dm-anmelden").setDescription("Erlaubt globale VEXORA-Nachrichten per DM."))
+    .addSubcommand(sub => sub.setName("dm-abmelden").setDescription("Deaktiviert globale VEXORA-Nachrichten per DM.")),
   new SlashCommandBuilder().setName("vexora-hilfe").setDescription("Zeigt die verfügbaren VEXORA-Befehle."),
 ];
 

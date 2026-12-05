@@ -53,6 +53,7 @@ const commands = [
       .addChannelOption(o => o.setName("kanal").setDescription("Textkanal für globale VEXORA-Ankündigungen").addChannelTypes(0).setRequired(true)))
     .addSubcommand(sub => sub.setName("dm-anmelden").setDescription("Erlaubt globale VEXORA-Nachrichten per DM."))
     .addSubcommand(sub => sub.setName("dm-abmelden").setDescription("Deaktiviert globale VEXORA-Nachrichten per DM.")),
+  new SlashCommandBuilder().setName("help").setDescription("Zeigt die VEXORA-Befehle und erklärt den Einstieg."),
   new SlashCommandBuilder().setName("vexora-hilfe").setDescription("Zeigt die verfügbaren VEXORA-Befehle."),
 ];
 

@@ -47,6 +47,8 @@ const commands = [
     .addStringOption(o => o.setName("nachricht").setDescription("Funkmeldung").setRequired(true).setMaxLength(1500)),
   new SlashCommandBuilder().setName("song").setDescription("Öffnet das VEXORA Musikstudio und den Song-Workflow."),
   new SlashCommandBuilder().setName("ai").setDescription("VEXORA-KI und globale Nachrichten.")
+    .addSubcommand(sub => sub.setName("server-ankuendigung").setDescription("KI-Ankündigung auf deinem eigenen Server erstellen.")
+      .addChannelOption(o => o.setName("kanal").setDescription("Zielkanal auf diesem Server auswählen").addChannelTypes(0).setRequired(true)))
     .addSubcommand(sub => sub.setName("chat").setDescription("Öffnet den privaten VEXORA-KI-Chat."))
     .addSubcommand(sub => sub.setName("global").setDescription("Öffnet das Formular für eine globale KI-Nachricht."))
     .addSubcommand(sub => sub.setName("ankuendigungskanal").setDescription("Legt den Ankündigungskanal dieses Servers fest.")

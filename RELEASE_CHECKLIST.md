@@ -54,6 +54,10 @@ The Gateway must run as a persistent process. A successful Worker health check d
 - [ ] Test backups and restore on a disposable test server before enabling automated protection.
 - [ ] Load-test rate limits and multiple simultaneous interactions.
 
+## Database privilege maintenance
+
+The current public tables have no TRUNCATE, REFERENCES, or TRIGGER privileges for anon/authenticated. The project's default privileges could not be changed with the available database role. Every future table migration in public must explicitly revoke these privileges for anon and authenticated and verify grants after applying the migration.
+
 ## Safety defaults
 
 Raid and Nuke protections can apply a server-wide write lock. They are disabled by default and require an explicit dashboard opt-in. Spam detection only reports activity and does not automatically punish members.

@@ -1,6 +1,10 @@
 const cache = new Map();
 const CACHE_MS = 10_000;
 
+export function isAutoLockProtectionEnabled(settings, key) {
+  return settings?.securityDefaultsVersion === 2 && settings?.[key] === true;
+}
+
 export async function getGuildSettings(guildId) {
   if (!guildId) return {};
   const cached = cache.get(guildId);
@@ -42,9 +46,9 @@ export async function getGuildEnv(guildId) {
     VEXORA_DISPATCHER_ROLE_IDS: settings.dispatcherRole || process.env.VEXORA_DISPATCHER_ROLE_IDS || "",
     VEXORA_LOGS_ENABLED: settings.logsEnabled === false ? "false" : "true",
     VEXORA_FILTER_ENABLED: settings.filterEnabled === true ? "true" : "false",
-    VEXORA_SPAM_ENABLED: settings.securityDefaultsVersion !== 1 || settings.spamEnabled !== false ? "true" : "false",
-    VEXORA_RAID_ENABLED: settings.securityDefaultsVersion !== 1 || settings.raidEnabled !== false ? "true" : "false",
-    VEXORA_NUKE_ENABLED: settings.securityDefaultsVersion !== 1 || settings.nukeEnabled !== false ? "true" : "false",
+    VEXORA_SPAM_ENABLED: settings.spamEnabled !== false ? "true" : "false",
+    VEXORA_RAID_ENABLED: isAutoLockProtectionEnabled(settings, "raidEnabled") ? "true" : "false",
+    VEXORA_NUKE_ENABLED: isAutoLockProtectionEnabled(settings, "nukeEnabled") ? "true" : "false",
     VEXORA_WELCOME_ENABLED: settings.welcomeEnabled === true ? "true" : "false",
     PROMOTE_PERMISSION: settings.promotePermission === "administrator" ? "administrator" : "manage_roles",
   };

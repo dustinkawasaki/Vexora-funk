@@ -6,6 +6,7 @@ This checklist distinguishes automated checks from tests that require a real Dis
 
 - [ ] npm run check – syntax-check Node.js and Worker sources
 - [ ] npm test – permission and command-manifest unit tests
+- [ ] Commit the generated package-lock.json and use npm ci on the production host
 - [ ] GitHub Actions succeeds on the release branch
 - [ ] Worker deploy workflow succeeds after an explicitly approved production release
 - [ ] Worker /health responds with ok: true
@@ -28,7 +29,7 @@ Set these as Worker secrets/variables in Cloudflare, not in source files:
 
 ### Persistent Node.js Gateway host
 
-- Node.js 20 or newer
+- Node.js 22 or newer
 - DISCORD_TOKEN
 - DISCORD_CLIENT_ID
 - SUPABASE_URL

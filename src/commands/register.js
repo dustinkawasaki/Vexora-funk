@@ -1,5 +1,6 @@
 import { REST, Routes, SlashCommandBuilder } from "discord.js";
 import { getGuildSettings } from "../config/guildConfig.js";
+import { mergeCommandDefinitions } from "./merge.js";
 
 const factionChoices = [
   { name: "Polizei", value: "police" },
@@ -14,7 +15,7 @@ const commands = [
   new SlashCommandBuilder().setName("einstempeln").setDescription("Beginnt deine Roleplay-Dienstzeit."),
   new SlashCommandBuilder().setName("ausstempeln").setDescription("Beendet deine Dienstzeit und zahlt deinen Lohn aus."),
   new SlashCommandBuilder().setName("balance").setDescription("Zeigt deinen VEXORA-Kontostand in Euro."),
-  new SlashCommandBuilder().setName("kündigen").setDescription("Kündigt deinen aktuellen Beruf nach deiner Bestätigung."),
+  new SlashCommandBuilder().setName("kuendigen").setDescription("Kündigt deinen aktuellen Beruf nach deiner Bestätigung."),
   new SlashCommandBuilder().setName("kick").setDescription("Entfernt ein Mitglied vom Server.")
     .addUserOption(o => o.setName("mitglied").setDescription("Mitglied").setRequired(true))
     .addStringOption(o => o.setName("grund").setDescription("Grund der Maßnahme").setMaxLength(400)),
@@ -59,9 +60,14 @@ export async function registerCommands({ token, clientId, guildIds }) {
   const rest = new REST({ version: "10" }).setToken(token);
   for (const guildId of ids) {
     const settings = await getGuildSettings(guildId);
-    const body = commands.map(command => command.toJSON());
-    if (settings.setupCommandEnabled === true) body.push(new SlashCommandBuilder().setName("setup").setDescription("Einmalige Server-Einrichtung für VEXORA.").addSubcommand(sub => sub.setName("leitstelle").setDescription("Wählt die Discord-Rolle der Leitstelle aus.").addRoleOption(option => option.setName("rolle").setDescription("Leitstellen-Rolle").setRequired(true))).toJSON());
-    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
+    const additions = commands.map(command => command.toJSON());
+    if (settings.setupCommandEnabled === true) additions.push(new SlashCommandBuilder().setName("setup").setDescription("Einmalige Server-Einrichtung für VEXORA.").addSubcommand(sub => sub.setName("leitstelle").setDescription("Wählt die Discord-Rolle der Leitstelle aus.").addRoleOption(option => option.setName("rolle").setDescription("Leitstellen-Rolle").setRequired(true))).toJSON());
+    const route = Routes.applicationGuildCommands(clientId, guildId);
+    const existing = await rest.get(route);
+    const body = mergeCommandDefinitions(existing, additions, {
+      removeNames: settings.setupCommandEnabled === true ? ["kündigen"] : ["kündigen", "setup"],
+    });
+    await rest.put(route, { body });
   }
   console.log(`VEXORA: Slash-Commands in ${ids.length} Server(n) registriert.`);
 }

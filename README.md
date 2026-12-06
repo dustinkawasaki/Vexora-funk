@@ -16,8 +16,8 @@ Discord-Bot und Dashboard für VEXORA.
 - Willkommens- und Abschiedsnachrichten
 - Logs für Beitritte, Austritte, gelöschte/bearbeitete Nachrichten, Bans, Rollen und Kanäle
 - KI-Beleidigungsfilter ist standardmäßig deaktiviert und muss pro Server ausdrücklich aktiviert werden; Treffer werden zur manuellen Teamprüfung gemeldet, ohne automatische Strafe
-- Spam-Schutz und Raid-Schutz sind standardmäßig aktiviert; Spam wird nur gemeldet, während eine erkannte Beitrittswelle mit mehreren sehr neuen Konten eine rückgängig machbare Schreibsperre auslösen kann
-- Nuke-Schutz ist standardmäßig aktiviert und prüft Discord-Audit-Logs minütlich; ab vier Kanal-/Rollenlöschungen desselben Akteurs innerhalb von zwei Minuten kann VEXORA verwaltbare Adminrechte pausieren und eine rückgängig machbare Schreibsperre setzen; vertrauenswürdige IDs werden ausgenommen
+- Spam-Schutz meldet verdächtige Aktivität ohne automatische Strafe. Raid- und Nuke-Schutz sind standardmäßig deaktiviert und müssen vom Server-Owner im Dashboard ausdrücklich aktiviert werden, da sie eine rückgängig machbare serverweite Schreibsperre auslösen können
+- Bei ausdrücklich aktiviertem Nuke-Schutz prüft VEXORA Discord-Audit-Logs minütlich; ab vier Kanal-/Rollenlöschungen desselben Akteurs innerhalb von zwei Minuten kann VEXORA verwaltbare Adminrechte pausieren und eine rückgängig machbare Schreibsperre setzen; vertrauenswürdige IDs werden ausgenommen
 - Owner-/Moderator-Zugriff und Prüfung der Rollen-Hierarchie
 
 ## Globale Verwarnungen
@@ -59,7 +59,7 @@ Diese Variablen müssen im privaten Host-Dashboard gesetzt werden:
 - optional `LOG_CHANNEL_ID`, `WELCOME_CHANNEL_ID`, `GOODBYE_CHANNEL_ID`, `FUNK_CHANNEL_ID`
 - optional `POLICE_ROLE_ID`, `EMS_ROLE_ID`, `FIRE_ROLE_ID`
 
-Die Slash-Befehle werden nach dem Start in allen Servern registriert, auf denen VEXORA installiert ist. Beim Hinzufügen des Bots zu einem weiteren Server werden sie dort ebenfalls registriert.
+Die Slash-Befehle werden nach dem Start in allen Servern registriert, auf denen VEXORA installiert ist. Beim Hinzufügen des Bots zu einem weiteren Server werden sie dort ebenfalls registriert. Worker- und Gateway-Registrierung führen ihre Befehlslisten zusammen, damit Befehle der jeweils anderen Laufzeit nicht entfernt werden.
 
 Die im Dashboard gespeicherten Kanal-, Moderatorrollen- und Filterwerte überschreiben die entsprechenden Standardwerte für den ausgewählten Server. Der KI-Filter ist standardmäßig ausgeschaltet. Wenn ein Server-Owner ihn ausdrücklich aktiviert, sendet VEXORA Nachrichteninhalte zur Klassifikation an Cloudflare Workers AI und meldet mögliche Treffer an den konfigurierten Filter-Meldekanal. Es gibt keine automatische Strafe; Moderatoren entscheiden manuell. Das Workers-AI-Free-Kontingent ist begrenzt und kann bei Überschreitung je nach Cloudflare-Tarif kostenpflichtig werden. Der Spam-Schutz meldet nur; der Raid-Schutz sperrt erst bei mindestens acht Beitritten in 15 Sekunden, sechs unterschiedlichen Konten und mindestens vier Konten, die jünger als sieben Tage sind. Der Nuke-Schutz läuft über den minütlichen Cloudflare-Cron-Trigger und benötigt Audit-Log-Zugriff sowie passende Bot-Berechtigungen.
 
@@ -90,3 +90,4 @@ Configure these Worker settings in Cloudflare:
 The request uses HMAC-SHA-256 over `timestamp + "." + raw JSON body`; timestamps older than 90 seconds are rejected. Only the event types `motion`, `camera_offline`, `camera_online`, `battery_low`, `security_update`, and `test_alarm` are accepted. Payloads are restricted to event ID, event type, camera name, and a short text detail. Mentions are disabled in the outgoing Discord message.
 
 The endpoint is ingress-only: it does not return camera data or provide any reverse command channel. Discord delivery requires the recipient to allow DMs from the bot and the bot token to be valid. This bridge sends data to Cloudflare and Discord; it is therefore an external notification path, not a fully local-only connection.
+\n\n## Release-Prüfung\n\nVor einem öffentlichen Release müssen die automatisierten Prüfungen und die manuellen Tests aus [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) abgeschlossen sein. Der Worker-Health-Endpunkt prüft nur die Konfigurationspräsenz und ersetzt keinen Live-Test des dauerhaften Node.js-Gateways.\n

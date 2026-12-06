@@ -90,4 +90,8 @@ Configure these Worker settings in Cloudflare:
 The request uses HMAC-SHA-256 over `timestamp + "." + raw JSON body`; timestamps older than 90 seconds are rejected. Only the event types `motion`, `camera_offline`, `camera_online`, `battery_low`, `security_update`, and `test_alarm` are accepted. Payloads are restricted to event ID, event type, camera name, and a short text detail. Mentions are disabled in the outgoing Discord message.
 
 The endpoint is ingress-only: it does not return camera data or provide any reverse command channel. Discord delivery requires the recipient to allow DMs from the bot and the bot token to be valid. This bridge sends data to Cloudflare and Discord; it is therefore an external notification path, not a fully local-only connection.
-\n\n## Release-Prüfung\n\nVor einem öffentlichen Release müssen die automatisierten Prüfungen und die manuellen Tests aus [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) abgeschlossen sein. Der Worker-Health-Endpunkt prüft nur die Konfigurationspräsenz und ersetzt keinen Live-Test des dauerhaften Node.js-Gateways.\n
+
+
+## Release-Prüfung
+
+Vor einem öffentlichen Release müssen die automatisierten Prüfungen und die manuellen Tests aus [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) abgeschlossen sein. Der Worker-Health-Endpunkt prüft nur die Konfigurationspräsenz und ersetzt keinen Live-Test des dauerhaften Node.js-Gateways.

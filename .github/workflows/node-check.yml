@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - feature/duty-economy-foundation
+      - feature/duty-economy-foundation\n      - release/**
   pull_request:
     branches:
       - main
@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: 20
       - name: Check JavaScript syntax
-        run: npm run check
+        run: npm run check && npm test

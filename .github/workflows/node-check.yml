@@ -4,7 +4,8 @@ on:
   push:
     branches:
       - main
-      - feature/duty-economy-foundation\n      - release/**
+      - feature/duty-economy-foundation
+      - release/**
   pull_request:
     branches:
       - main

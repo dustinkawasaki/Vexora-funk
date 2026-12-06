@@ -78,3 +78,15 @@ Ein dauerhaft verbundener Discord-Gateway-Bot benötigt einen Prozess, der durch
 - Spam- und Raid-Erkennung melden verdächtige Aktivität; sie bannen oder kicken niemanden automatisch.
 - Discord-Bulk-Delete überspringt Nachrichten, die älter als 14 Tage sind.
 - Globale Verwarnungen sind vertrauliche Moderationshinweise und keine automatische Sanktion.
+
+## VEXORA SECURITY – one-way camera event bridge
+The Cloudflare Worker accepts signed event-only POST requests at `/api/security/event` and sends a Discord DM to exactly one server-configured recipient. It does not expose camera-control, video, image, microphone, audio, or camera-query endpoints.
+
+Configure these Worker settings in Cloudflare:
+- Secret `VEXORA_SECURITY_EVENT_SECRET`: exactly 64 hexadecimal characters; same value generated once in VEXORA Security.
+- Variable `VEXORA_SECURITY_ALERT_USER_ID`: the one Discord user ID that should receive security DMs.
+- Existing secret `DISCORD_BOT_TOKEN`: required for Discord DM delivery.
+
+The request uses HMAC-SHA-256 over `timestamp + "." + raw JSON body`; timestamps older than 90 seconds are rejected. Only the event types `motion`, `camera_offline`, `camera_online`, `battery_low`, `security_update`, and `test_alarm` are accepted. Payloads are restricted to event ID, event type, camera name, and a short text detail. Mentions are disabled in the outgoing Discord message.
+
+The endpoint is ingress-only: it does not return camera data or provide any reverse command channel. Discord delivery requires the recipient to allow DMs from the bot and the bot token to be valid. This bridge sends data to Cloudflare and Discord; it is therefore an external notification path, not a fully local-only connection.

@@ -38,7 +38,7 @@ Discord-Bot und Dashboard für VEXORA.
 
 ## Gateway-Host einrichten
 
-Node.js 20 oder neuer wird benötigt. Startbefehl:
+Node.js 22 oder neuer wird benötigt. Startbefehl:
 
 ```bash
 npm install
@@ -95,3 +95,8 @@ The endpoint is ingress-only: it does not return camera data or provide any reve
 ## Release-Prüfung
 
 Vor einem öffentlichen Release müssen die automatisierten Prüfungen und die manuellen Tests aus [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) abgeschlossen sein. Der Worker-Health-Endpunkt prüft nur die Konfigurationspräsenz und ersetzt keinen Live-Test des dauerhaften Node.js-Gateways.
+
+
+## Datenbank-Sicherheit
+
+Die VEXORA-Tabellen werden serverseitig über den Service-Role-Key angesprochen. Öffentliche Rollen besitzen keine direkten Rechte auf die privaten Bot-Tabellen. Zusätzlich wurden TRUNCATE-, REFERENCES- und TRIGGER-Rechte für anon und authenticated aus bestehenden Tabellen im public-Schema entfernt. Bei jeder zukünftigen Tabellenmigration müssen diese Rechte erneut ausdrücklich ausgeschlossen werden; die projektweiten Standardrechte konnten wegen fehlender Eigentümerrechte nicht angepasst werden.

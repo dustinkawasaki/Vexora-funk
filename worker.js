@@ -360,24 +360,25 @@ async function directMessageMusicApi(req,env){
 }
 
 async function securityCameraEventApi(req,env){
- if(!env.VEXORA_SECURITY_EVENT_SECRET||!/^[a-f0-9]{64}$/i.test(env.VEXORA_SECURITY_EVENT_SECRET))return Response.json({error:"security_bridge_not_configured"},{status:503});
+ const out=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...corsHeaders(req)}});
+ if(!env.VEXORA_SECURITY_EVENT_SECRET||!/^[a-f0-9]{64}$/i.test(env.VEXORA_SECURITY_EVENT_SECRET))return out({error:"security_bridge_not_configured"},503);
  const uid=String(env.VEXORA_SECURITY_ALERT_USER_ID||"");
- if(!validSnowflake(uid)||!env.DISCORD_BOT_TOKEN)return Response.json({error:"security_recipient_not_configured"},{status:503});
+ if(!validSnowflake(uid)||!env.DISCORD_BOT_TOKEN)return out({error:"security_recipient_not_configured"},503);
  const timestamp=req.headers.get("X-Vexora-Timestamp")||"",signature=req.headers.get("X-Vexora-Signature")||"";
- if(!/^[0-9]{10}$/.test(timestamp)||!/^[a-f0-9]{64}$/i.test(signature)||Math.abs(Math.floor(Date.now()/1000)-Number(timestamp))>90)return Response.json({error:"invalid_signature_headers"},{status:401});
- const raw=await req.text();if(raw.length>2048)return Response.json({error:"payload_too_large"},{status:413});
- let key;try{key=await crypto.subtle.importKey("raw",Uint8Array.from(env.VEXORA_SECURITY_EVENT_SECRET.match(/.{2}/g),x=>parseInt(x,16)),{name:"HMAC",hash:"SHA-256"},false,["verify"])}catch{return Response.json({error:"invalid_server_key"},{status:500})}
+ if(!/^[0-9]{10}$/.test(timestamp)||!/^[a-f0-9]{64}$/i.test(signature)||Math.abs(Math.floor(Date.now()/1000)-Number(timestamp))>90)return out({error:"invalid_signature_headers"},401);
+ const raw=await req.text();if(raw.length>2048)return out({error:"payload_too_large"},413);
+ let key;try{key=await crypto.subtle.importKey("raw",Uint8Array.from(env.VEXORA_SECURITY_EVENT_SECRET.match(/.{2}/g),x=>parseInt(x,16)),{name:"HMAC",hash:"SHA-256"},false,["verify"])}catch{return out({error:"invalid_server_key"},500)}
  let valid=false;try{valid=await crypto.subtle.verify("HMAC",key,Uint8Array.from(signature.match(/.{2}/g),x=>parseInt(x,16)),encoder.encode(timestamp+"."+raw))}catch{}
- if(!valid)return Response.json({error:"unauthorized"},{status:401});
- let body;try{body=JSON.parse(raw)}catch{return Response.json({error:"invalid_json"},{status:400})}
- if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["eventId","eventType","cameraName","detail"].includes(k)))return Response.json({error:"invalid_payload"},{status:400});
+ if(!valid)return out({error:"unauthorized"},401);
+ let body;try{body=JSON.parse(raw)}catch{return out({error:"invalid_json"},400)}
+ if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["eventId","eventType","cameraName","detail"].includes(k)))return out({error:"invalid_payload"},400);
  const eventId=String(body.eventId||""),type=String(body.eventType||""),camera=String(body.cameraName||"VEXORA Security").replace(/[\r\n<>]/g," ").slice(0,48),detail=String(body.detail||"").replace(/[\r\n<>]/g," ").slice(0,140);
- if(!/^[0-9a-f-]{36}$/i.test(eventId))return Response.json({error:"invalid_event_id"},{status:400});
+ if(!/^[0-9a-f-]{36}$/i.test(eventId))return out({error:"invalid_event_id"},400);
  const labels={motion:"Bewegung erkannt",camera_offline:"Kamera nicht erreichbar",camera_online:"Kamera wieder online",battery_low:"Akkustand niedrig",security_update:"Sicherheitsupdate verfügbar",test_alarm:"Testmeldung"};
- if(!Object.prototype.hasOwnProperty.call(labels,type))return Response.json({error:"unsupported_event"},{status:400});
+ if(!Object.prototype.hasOwnProperty.call(labels,type))return out({error:"unsupported_event"},400);
  const content=["🚨 **VEXORA SECURITY**","**"+labels[type]+"**","**Kamera:** "+camera,detail?"**Info:** "+detail:null,"","-# Einweg-Sicherheitsmeldung · Keine Bild- oder Audiodaten"].filter(Boolean).join("\n");
- try{await dmUser(env,uid,content,[]);return Response.json({ok:true},{headers:{"Cache-Control":"no-store"}})}
- catch(error){console.log(JSON.stringify({event:"security_dm_failed",message:String(error?.message||error).slice(0,120)}));return Response.json({error:"discord_delivery_failed"},{status:502})}
+ try{await dmUser(env,uid,content,[]);return out({ok:true})}
+ catch(error){console.log(JSON.stringify({event:"security_dm_failed",message:String(error?.message||error).slice(0,120)}));return out({error:"discord_delivery_failed"},502)}
 }
 
 async function directMessageAiApi(req,env){

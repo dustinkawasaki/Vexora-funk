@@ -11,7 +11,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/support.js && node --check src/security/permissions.js && node --check src/commands/register.js && node --check src/events/logging.js && node --check src/moderation/messageScanner.js && node --check src/moderation/insultFilter.js && node --check src/moderation/actions.js && node --check src/config/guildConfig.js && node --check src/moderation/activityGuard.js && node --check src/moderation/globalWarnings.js && node --check src/economy/duty.js && node --check audio-engine/engine.js && node --check audio-engine/mastering.js && node --check audio-engine/song-studio.js && node --check audio-engine/daw.js && node --check worker.js"
+    "check": "node --check src/index.js && node --check src/support.js && node --check src/security/permissions.js && node --check src/commands/register.js && node --check src/events/logging.js && node --check src/moderation/messageScanner.js && node --check src/moderation/insultFilter.js && node --check src/moderation/actions.js && node --check src/config/guildConfig.js && node --check src/moderation/activityGuard.js && node --check src/moderation/quarantine.js && node --check src/moderation/globalWarnings.js && node --check src/economy/duty.js && node --check audio-engine/engine.js && node --check audio-engine/mastering.js && node --check audio-engine/song-studio.js && node --check audio-engine/daw.js && node --check worker.js"
   },
   "dependencies": {
     "discord.js": "14.19.3",

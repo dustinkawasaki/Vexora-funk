@@ -27,7 +27,7 @@ import "./daw.js";
      key:Number(document.getElementById('tuneKey').value),
      scale:document.getElementById('tuneScale').value
    });
-   tuneStatus.textContent='VEXORA analysiert deine Stimme und korrigiert die Tonhöhe …';
+   tuneStatus.textContent='Erkannte Tonart: '+(detected.pitchClass||'manuell')+' · '+(detected.scale==='major'?'Dur':'Moll')+'. VEXORA korrigiert die Tonhöhe …';
    return correctPitchBlob(blob,{
      key:detected.key,
      scale:detected.scale,
@@ -48,7 +48,7 @@ import "./daw.js";
      document.getElementById('tuneScale').value='minor';
      tuneAmount.value='75';tuneAmountValue.textContent='75%';
      document.getElementById('autoDirector').checked=true;
-     modeHint.textContent='Automatik ist aktiv: VEXORA verwendet lokale Standardwerte und passt die Korrektur bei gehaltenen Tönen automatisch an. Das ist noch keine Cloud-KI.';
+     modeHint.textContent='Automatik ist aktiv: VEXORA analysiert deine Stimme lokal, erkennt eine passende Tonart und passt die Korrektur bei gehaltenen Tönen an. Das ist keine Cloud-KI.';
    }else{
      modeHint.textContent='Du hast die Kontrolle: Passe Tonart, Tonleiter, Stärke und Auto-Director selbst an.';
    }

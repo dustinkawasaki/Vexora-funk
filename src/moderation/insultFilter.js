@@ -1,14 +1,16 @@
 const TERMS = {
   green: [
     "arschloch", "arschloecher", "vollidiot", "idiot", "dummkopf", "dummkoepfe", "trottel", "depp",
-    "bastard", "arschgeige", "versager", "wichser", "mistkerl", "dumpfbacke"
+    "bastard", "arschgeige", "versager", "wichser", "mistkerl", "dumpfbacke",
+    "schwachkopf", "vollpfosten", "armleuchter", "dreckskerl", "hirnlos", "doedel"
   ],
   medium: [
     "spinner", "hirni", "pfeife", "lappen", "loser", "blödmann",
-    "flachzange", "widerling", "asshole", "dumbass", "moron", "jerk"
+    "flachzange", "widerling", "asshole", "dumbass", "moron", "jerk",
+    "heini", "honk", "pappnase", "niete", "blödian", "stinkstiefel", "schnarchnase", "fiesling", "flasche"
   ],
   red: [
-    "clown", "noob", "opfer", "dumm", "doof", "trash", "stupid"
+    "clown", "noob", "opfer", "dumm", "doof", "trash", "stupid", "lauch", "freak", "loser", "dummy", "fool"
   ]
 };
 

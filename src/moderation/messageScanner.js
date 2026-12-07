@@ -1,10 +1,9 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "discord.js";
-import { getGuildEnv } from "../config/guildConfig.js";
+import { getGuildEnv, getGuildSettings } from "../config/guildConfig.js";
+import { classifyInsult } from "./insultFilter.js";
 
-const AI_ENDPOINT = process.env.VEXORA_AI_ENDPOINT
-  || "https://vexora-discord.dustinleon11.workers.dev/api/moderation/classify";
-const scanCooldowns = new Map();
-const USER_SCAN_COOLDOWN_MS = 3_000;
+const processedMessages = new Map();
+const MAX_PROCESSED_MESSAGES = 5000;
 
 function actionRow(channelId, messageId, userId, reportId) {
   const id = action => `vexmod:${action}:${channelId}:${messageId}:${userId}:${reportId}`;
@@ -16,27 +15,14 @@ function actionRow(channelId, messageId, userId, reportId) {
   );
 }
 
-async function classifyMessage(content, guildId) {
-  const token = process.env.DISCORD_TOKEN;
-  if (!token) throw new Error("DISCORD_TOKEN fehlt.");
-  const response = await fetch(AI_ENDPOINT, {
-    method: "POST",
-    headers: {
-      Authorization: `Bot ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ content: content.slice(0, 1200), guild_id: guildId }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`KI-Prüfung HTTP ${response.status}`);
-  const result = await response.json();
-  if (typeof result.unsafe !== "boolean") throw new Error("Ungültige KI-Antwort.");
-  return result;
-}
-
 export function attachMessageScanner(client) {
   client.on("messageCreate", async message => {
     if (!message.inGuild() || message.author.bot || !message.content?.trim()) return;
+    if (processedMessages.has(message.id)) return;
+    processedMessages.set(message.id, Date.now());
+    if (processedMessages.size > MAX_PROCESSED_MESSAGES) {
+      for (const id of [...processedMessages.keys()].slice(0, 1000)) processedMessages.delete(id);
+    }
 
     try {
       const env = await getGuildEnv(message.guildId);
@@ -44,45 +30,34 @@ export function attachMessageScanner(client) {
       const reviewChannelId = env.FILTER_REVIEW_CHANNEL_ID || env.LOG_CHANNEL_ID;
       if (!reviewChannelId) return;
 
-      const now = Date.now();
-      const cooldownKey = `${message.guildId}:${message.author.id}`;
-      const lastScan = scanCooldowns.get(cooldownKey) || 0;
-      if (now - lastScan < USER_SCAN_COOLDOWN_MS) return;
-      scanCooldowns.set(cooldownKey, now);
-      if (scanCooldowns.size > 5_000) {
-        for (const [key, timestamp] of scanCooldowns) {
-          if (now - timestamp > 10 * 60_000) scanCooldowns.delete(key);
-        }
-      }
-
-      const verdict = await classifyMessage(message.content, message.guildId);
+      const settings = await getGuildSettings(message.guildId);
+      const verdict = classifyInsult(message.content, {
+        level: settings.filterLevel || "medium",
+        customTerms: settings.blockedTerms || "",
+      });
       if (!verdict.unsafe) return;
 
       const logChannel = await message.guild.channels.fetch(reviewChannelId).catch(() => null);
       if (!logChannel?.isTextBased() || !logChannel.send) return;
 
       const safeContent = message.content.replace(/@/g, "@\u200b").slice(0, 1200);
-      const allowedCategories = new Set(["S1", "S2", "S3"]);
-      const categories = Array.isArray(verdict.categories)
-        ? verdict.categories.filter(category => allowedCategories.has(category)).join(", ")
-        : "";
       const report = await logChannel.send({
         content: [
-          "**VEXORA – KI-Prüfung: mögliche Beleidigung erkannt**",
+          "**VEXORA – Lokaler Beleidigungsfilter: möglicher Treffer**",
           `Mitglied: <@${message.author.id}> (${message.author.id})`,
           `Kanal: <#${message.channelId}>`,
           `Zeit: <t:${Math.floor(message.createdTimestamp / 1000)}:F>`,
-          `Kategorie: ${categories || "mögliche Beleidigung/Belästigung"}`,
+          `Erkannte Begriffe: ${verdict.matches.join(", ").slice(0, 300) || "benutzerdefinierte Regel"}`,
           `Nachricht: > ${safeContent.replace(/\n/g, "\n> ")}`,
           `Nachricht öffnen: ${message.url}`,
           "",
-          "Dies ist nur ein KI-Hinweis. Es wurde **keine automatische Strafe** ausgelöst. Bitte prüft den Kontext manuell.",
+          "Dies ist ein regelbasierter Hinweis, kein KI-Urteil. Es wurde **keine automatische Strafe** ausgelöst. Bitte prüft den Kontext manuell.",
         ].join("\n"),
         allowedMentions: { parse: [] },
       });
       await report.edit({ components: [actionRow(message.channelId, message.id, message.author.id, report.id)] });
     } catch (error) {
-      console.error("VEXORA: KI-Nachrichtenprüfung fehlgeschlagen:", error.message);
+      console.error("VEXORA: Lokaler Beleidigungsfilter fehlgeschlagen:", error.message);
     }
   });
 }

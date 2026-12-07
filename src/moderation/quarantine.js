@@ -39,7 +39,7 @@ async function processExpiredQuarantines(guild) {
       remaining.push(entry);
       continue;
     }
-    const member = await guild.members.fetch(entry.userId).catch(() => null);
+    const member = await guild.members.fetch(entry.userId).catch(error => { if (Number(error?.code) === 10007 || Number(error?.status) === 404) return null; throw error; });
     if (!member) {
       changed = true;
       continue;

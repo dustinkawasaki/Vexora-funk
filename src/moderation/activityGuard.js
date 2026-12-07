@@ -1,10 +1,11 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "discord.js";
+import { ActionRowBuilder, AuditLogEvent, ButtonBuilder, ButtonStyle, EmbedBuilder, Events } from "discord.js";
 import { getGuildEnv, getGuildSettings, saveGuildSettings } from "../config/guildConfig.js";
 
 const userMessageWindows = new Map();
 const guildMessageWindows = new Map();
 const joinWindows = new Map();
 const alertCooldowns = new Map();
+const destructiveAuditWindows = new Map();
 
 function lockdownButtons(guildId) {
   return [new ActionRowBuilder().addComponents(
@@ -170,6 +171,48 @@ export function attachActivityGuard(client) {
       );
     } catch (error) {
       console.error("VEXORA: Raid-Schutz fehlgeschlagen:", error.message);
+    }
+  });
+
+  client.on(Events.GuildAuditLogEntryCreate, async (entry, guild) => {
+    try {
+      const env = await getGuildEnv(guild.id);
+      if (env.VEXORA_NUKE_ENABLED !== "true") return;
+      if (![AuditLogEvent.ChannelDelete, AuditLogEvent.RoleDelete].includes(entry.action)) return;
+
+      const executorId = entry.executorId || entry.executor?.id;
+      if (!executorId || executorId === guild.ownerId || executorId === client.user?.id) return;
+      const settings = await getGuildSettings(guild.id);
+      const trusted = new Set(String(settings.trustedUserIds || "").split(",").map(value => value.trim()));
+      if (trusted.has(executorId) || settings.serverLockdown?.active) return;
+
+      const now = Date.now();
+      const key = `${guild.id}:${executorId}`;
+      const recent = (destructiveAuditWindows.get(key) || []).filter(item => now - item.at < 15_000);
+      recent.push({ at: now, action: entry.action, targetId: entry.targetId || null });
+      destructiveAuditWindows.set(key, recent);
+      if (destructiveAuditWindows.size > 2000) {
+        for (const [mapKey, items] of destructiveAuditWindows) {
+          if (!items.length || now - items[items.length - 1].at > 60_000) destructiveAuditWindows.delete(mapKey);
+        }
+      }
+      if (recent.length < 3) return;
+
+      const cooldownKey = `nuke:${guild.id}`;
+      if (now - (alertCooldowns.get(cooldownKey) || 0) < 60_000) return;
+      alertCooldowns.set(cooldownKey, now);
+
+      const detail = `${recent.length} Kanal-/Rollenlöschungen durch dasselbe Konto innerhalb von 15 Sekunden. Ausführende ID: ${executorId}.`;
+      const result = await lockServerTextChannels(guild, settings, "Nuke-Schutz", detail);
+      await alert(
+        guild,
+        env,
+        "VEXORA – Nuke-Schutz ausgelöst",
+        `${detail}\nVerbleibende Textkanäle mit Schreibsperre: ${result.locked ?? 0} von ${result.total ?? 0}. Die Sperre ist rückgängig machbar. Bereits gelöschte Discord-Objekte werden dadurch nicht wiederhergestellt.`,
+        result.locked > 0 ? lockdownButtons(guild.id) : [],
+      );
+    } catch (error) {
+      console.error("VEXORA: Nuke-Schutz fehlgeschlagen:", error.message);
     }
   });
 }

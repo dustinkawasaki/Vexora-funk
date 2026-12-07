@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/duty-economy-foundation
+      - release/**
   pull_request:
     branches:
       - main
@@ -16,6 +17,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Check JavaScript syntax
-        run: npm run check
+          node-version: 22
+      - name: Generate reproducible dependency lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install exact dependency graph
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check JavaScript syntax and run tests
+        run: npm run check && npm test
+      - name: Upload generated lockfile for release review
+        uses: actions/upload-artifact@v4
+        with:
+          name: vexora-package-lock
+          path: package-lock.json

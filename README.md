@@ -15,9 +15,9 @@ Discord-Bot und Dashboard für VEXORA.
 - Funk: `/funk` sendet in den konfigurierten Funkkanal
 - Willkommens- und Abschiedsnachrichten
 - Logs für Beitritte, Austritte, gelöschte/bearbeitete Nachrichten, Bans, Rollen und Kanäle
-- KI-Beleidigungsfilter ist standardmäßig deaktiviert und muss pro Server ausdrücklich aktiviert werden; Treffer werden zur manuellen Teamprüfung gemeldet, ohne automatische Strafe
-- Spam-Schutz und Raid-Schutz sind standardmäßig aktiviert; Spam wird nur gemeldet, während eine erkannte Beitrittswelle mit mehreren sehr neuen Konten eine rückgängig machbare Schreibsperre auslösen kann
-- Nuke-Schutz ist standardmäßig aktiviert und prüft Discord-Audit-Logs minütlich; ab vier Kanal-/Rollenlöschungen desselben Akteurs innerhalb von zwei Minuten kann VEXORA verwaltbare Adminrechte pausieren und eine rückgängig machbare Schreibsperre setzen; vertrauenswürdige IDs werden ausgenommen
+- Lokaler regelbasierter Beleidigungsfilter ohne KI: eingebaute deutsche/englische Wortliste plus bis zu 30 eigene Begriffe pro Server; Treffer werden zur manuellen Teamprüfung gemeldet, ohne automatische Strafe
+- Spam-Schutz meldet verdächtige Aktivität ohne automatische Strafe. Raid- und Nuke-Schutz sind standardmäßig deaktiviert und müssen vom Server-Owner im Dashboard ausdrücklich aktiviert werden, da sie eine rückgängig machbare serverweite Schreibsperre auslösen können
+- Optionaler Nuke-Schutz über den dauerhaften Node-Gateway-Dienst: ab drei Kanal-/Rollenlöschungen desselben Nicht-Owner-Kontos innerhalb von 15 Sekunden kann VEXORA eine rückgängig machbare Schreibsperre für verbleibende Textkanäle setzen; vertrauenswürdige IDs werden ausgenommen\n- Optionale Account-Quarantäne: sehr junge Konten können eine konfigurierbare Quarantäne-Rolle für 1–30 Tage erhalten; die Rolle wird nach Ablauf automatisch entfernt
 - Owner-/Moderator-Zugriff und Prüfung der Rollen-Hierarchie
 
 ## Globale Verwarnungen
@@ -38,7 +38,7 @@ Discord-Bot und Dashboard für VEXORA.
 
 ## Gateway-Host einrichten
 
-Node.js 20 oder neuer wird benötigt. Startbefehl:
+Node.js 22 oder neuer wird benötigt. Startbefehl:
 
 ```bash
 npm install
@@ -59,9 +59,9 @@ Diese Variablen müssen im privaten Host-Dashboard gesetzt werden:
 - optional `LOG_CHANNEL_ID`, `WELCOME_CHANNEL_ID`, `GOODBYE_CHANNEL_ID`, `FUNK_CHANNEL_ID`
 - optional `POLICE_ROLE_ID`, `EMS_ROLE_ID`, `FIRE_ROLE_ID`
 
-Die Slash-Befehle werden nach dem Start in allen Servern registriert, auf denen VEXORA installiert ist. Beim Hinzufügen des Bots zu einem weiteren Server werden sie dort ebenfalls registriert.
+Die Slash-Befehle werden nach dem Start in allen Servern registriert, auf denen VEXORA installiert ist. Beim Hinzufügen des Bots zu einem weiteren Server werden sie dort ebenfalls registriert. Worker- und Gateway-Registrierung führen ihre Befehlslisten zusammen, damit Befehle der jeweils anderen Laufzeit nicht entfernt werden.
 
-Die im Dashboard gespeicherten Kanal-, Moderatorrollen- und Filterwerte überschreiben die entsprechenden Standardwerte für den ausgewählten Server. Der KI-Filter ist standardmäßig ausgeschaltet. Wenn ein Server-Owner ihn ausdrücklich aktiviert, sendet VEXORA Nachrichteninhalte zur Klassifikation an Cloudflare Workers AI und meldet mögliche Treffer an den konfigurierten Filter-Meldekanal. Es gibt keine automatische Strafe; Moderatoren entscheiden manuell. Das Workers-AI-Free-Kontingent ist begrenzt und kann bei Überschreitung je nach Cloudflare-Tarif kostenpflichtig werden. Der Spam-Schutz meldet nur; der Raid-Schutz sperrt erst bei mindestens acht Beitritten in 15 Sekunden, sechs unterschiedlichen Konten und mindestens vier Konten, die jünger als sieben Tage sind. Der Nuke-Schutz läuft über den minütlichen Cloudflare-Cron-Trigger und benötigt Audit-Log-Zugriff sowie passende Bot-Berechtigungen.
+Die im Dashboard gespeicherten Kanal-, Moderatorrollen- und Filterwerte überschreiben die entsprechenden Standardwerte für den ausgewählten Server. Der Beleidigungsfilter läuft vollständig lokal im Node-Gateway: Es wird kein Nachrichtentext an Cloudflare Workers AI zur Beleidigungserkennung gesendet. Die Wortliste erkennt bekannte Begriffe und einfache Schreibvarianten; sie kann Kontext, Ironie und neue Beleidigungen nicht vollständig erkennen. Eigene Begriffe können pro Server ergänzt werden. Treffer landen im Meldekanal und lösen keine automatische Strafe aus. Neue Server-Konfigurationen starten mit aktiviertem Filter; bestehende Server behalten ihre gespeicherte Einstellung. Zum Speichern muss ein gültiger Melde- oder Moderationskanal gewählt sein. Der Spam-Schutz meldet ab 12 Nachrichten/5 Sekunden eines Kontos oder 40 Nachrichten/5 Sekunden von mindestens fünf Konten. Der Raid-Schutz reagiert ab acht Beitritten in 15 Sekunden, mindestens sechs unterschiedlichen Konten und mindestens vier Konten, die jünger als sieben Tage sind. Der Nuke-Schutz nutzt das Discord-Gateway-Audit-Log-Event und benötigt den Gateway-Intent „Guild Moderation“, „Audit-Log einsehen“ und „Kanäle verwalten“. Die Account-Quarantäne benötigt „Rollen verwalten“ und eine Quarantäne-Rolle unterhalb der Bot-Rolle.
 
 Aktiviere im Discord Developer Portal die Intents `Server Members Intent` und `Message Content Intent`. Für die KI-Direktnachrichten müssen `VEXORA_AI_BRIDGE_URL` und `VEXORA_AI_BRIDGE_SECRET` im Gateway-Host gesetzt sein. Das Secret muss zusätzlich als Worker-Secret `VEXORA_AI_BRIDGE_SECRET` hinterlegt sein. Verwende für beide Hosts dasselbe zufällige, lange Geheimnis und veröffentliche es niemals. Die Bot-Rolle muss oberhalb der Rollen liegen, die sie verwalten soll. Vergib nur notwendige Discord-Berechtigungen.
 
@@ -90,3 +90,13 @@ Configure these Worker settings in Cloudflare:
 The request uses HMAC-SHA-256 over `timestamp + "." + raw JSON body`; timestamps older than 90 seconds are rejected. Only the event types `motion`, `camera_offline`, `camera_online`, `battery_low`, `security_update`, and `test_alarm` are accepted. Payloads are restricted to event ID, event type, camera name, and a short text detail. Mentions are disabled in the outgoing Discord message.
 
 The endpoint is ingress-only: it does not return camera data or provide any reverse command channel. Discord delivery requires the recipient to allow DMs from the bot and the bot token to be valid. This bridge sends data to Cloudflare and Discord; it is therefore an external notification path, not a fully local-only connection.
+
+
+## Release-Prüfung
+
+Vor einem öffentlichen Release müssen die automatisierten Prüfungen und die manuellen Tests aus [RELEASE_CHECKLIST.md](./RELEASE_CHECKLIST.md) abgeschlossen sein. Der Worker-Health-Endpunkt prüft nur die Konfigurationspräsenz und ersetzt keinen Live-Test des dauerhaften Node.js-Gateways.
+
+
+## Datenbank-Sicherheit
+
+Die VEXORA-Tabellen werden serverseitig über den Service-Role-Key angesprochen. Öffentliche Rollen besitzen keine direkten Rechte auf die privaten Bot-Tabellen. Zusätzlich wurden TRUNCATE-, REFERENCES- und TRIGGER-Rechte für anon und authenticated aus bestehenden Tabellen im public-Schema entfernt. Bei jeder zukünftigen Tabellenmigration müssen diese Rechte erneut ausdrücklich ausgeschlossen werden; die projektweiten Standardrechte konnten wegen fehlender Eigentümerrechte nicht angepasst werden.

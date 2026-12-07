@@ -88,11 +88,12 @@ export async function handleModerationButton(interaction) {
 
     if (action === "warn") {
       const target = await guild.members.fetch(userId).catch(() => null);
-      const channel = await guild.channels.fetch(channelId).catch(() => null);
-      const original = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
-      if (original) await original.delete();
-      if (target) await target.send("Du hast eine Verwarnung vom VEXORA-Team erhalten. Bitte beachte die Serverregeln.").catch(() => null);
-      await editReport(interaction, reportId, `**Verwarnung ausgesprochen**\nSpieler-ID: ${userId}\nTeammitglied: <@${interaction.user.id}>\nGrund: ${reason}`);
+      if (!target || !canManageTarget(member, target, guild.members.me)) {
+        await interaction.followUp({ content: "Die Verwarnung ist nicht möglich: Mitglied nicht gefunden oder Rollenrang/Berechtigungen reichen nicht aus.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      await target.send("Du hast eine Verwarnung vom VEXORA-Team erhalten. Bitte beachte die Serverregeln.").catch(() => null);
+      await editReport(interaction, reportId, `**Verwarnung ausgesprochen**\nSpieler-ID: ${userId}\nTeammitglied: <@${interaction.user.id}>\nGrund: ${reason}\nDie Originalnachricht blieb erhalten.`);
     } else if (action === "ignore") {
       await editReport(interaction, reportId, `**Meldung wurde ignoriert**\nSpieler-ID: ${userId}\nGeprüft von: <@${interaction.user.id}>\nDie Originalnachricht blieb unverändert.`);
     } else if (action === "kick") {

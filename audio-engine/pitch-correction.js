@@ -194,7 +194,7 @@ export async function correctPitchBlob(blob, options = {}) {
   const audio = await decodeBlob(blob);
   const sampleRate = audio.sampleRate;
   const length = audio.length;
-  const sourceChannels = Array.from({ length: audio.numberOfChannels }, (_, channel) => audio.getChannelData(channel));
+  const sourceChannels = Array.from({ length: Math.min(2, audio.numberOfChannels) }, (_, channel) => audio.getChannelData(channel));
   const mono = toMono(audio);
   const reduced = downsample(mono, sampleRate);
   const output = sourceChannels.map(() => new Float32Array(length));

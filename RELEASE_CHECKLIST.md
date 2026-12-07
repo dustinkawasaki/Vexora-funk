@@ -5,7 +5,7 @@ This checklist distinguishes automated checks from tests that require a real Dis
 ## Automated checks
 
 - [ ] npm run check – syntax-check Node.js and Worker sources
-- [ ] npm test – permission and command-manifest unit tests
+- [ ] npm test – permission, command-manifest and local insult-filter unit tests
 - [ ] Commit the generated package-lock.json and use npm ci on the production host
 - [ ] GitHub Actions succeeds on the release branch
 - [ ] Worker deploy workflow succeeds after an explicitly approved production release
@@ -50,7 +50,7 @@ The Gateway must run as a persistent process. A successful Worker health check d
 - [ ] Test moderation with an ordinary member, configured moderator, server owner, and a target with a higher role.
 - [ ] Test support ticket creation, claiming, reassignment, private channel access, and closing.
 - [ ] Test role assignment, employment offers, accept/reject, duty start/stop, and Euro balance operations.
-- [ ] Test logs, welcome/goodbye, and dashboard OAuth/configuration with a non-owner and an owner.
+- [ ] Test logs, welcome/goodbye, and dashboard OAuth/configuration with a non-owner and an owner.\n- [ ] Test the local insult filter with normal conversation, known insults, obfuscated spelling, custom terms and false positives; verify only manual review reports are created.\n- [ ] Test account quarantine for a new account, trusted-user exclusion, role hierarchy, DM opt-out and automatic role removal after expiry.\n- [ ] Test nuke protection on a disposable server using controlled channel/role deletions; verify the audit-log intent, owner/trusted-user exclusions, reversible write lock and restore.\n- [ ] Verify Dashboard channel and role pickers reject resources from other servers and non-text channels.
 - [ ] Test backups and restore on a disposable test server before enabling automated protection.
 - [ ] Load-test rate limits and multiple simultaneous interactions.
 
@@ -60,7 +60,7 @@ The current public tables have no TRUNCATE, REFERENCES, or TRIGGER privileges fo
 
 ## Safety defaults
 
-Raid and Nuke protections can apply a server-wide write lock. They are disabled by default and require an explicit dashboard opt-in. Spam detection only reports activity and does not automatically punish members.
+Raid and Nuke protections can apply a server-wide write lock. They are disabled by default and require an explicit dashboard opt-in. Spam detection only reports activity and does not automatically punish members. The local insult filter reports possible matches for manual review only. Account quarantine is separately opt-in and should be tested on a disposable server.
 
 ## Release gate
 

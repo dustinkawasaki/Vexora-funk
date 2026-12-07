@@ -917,7 +917,9 @@ async function moderationCommand(i,env,action){
  if(uid===targetId)return reply("Du kannst diese Aktion nicht gegen dich selbst verwenden.");
  const settings=await guildSettings(env,i.guild_id),requiredRole=settings[action+"Role"];
  const actorRoles=Array.isArray(i.member?.roles)?i.member.roles:[];
- if(!validSnowflake(requiredRole)||!actorRoles.includes(requiredRole))return reply("Zugriff verweigert: Für /"+action+" ist die im VEXORA-Dashboard festgelegte Discord-Rolle erforderlich.");
+ const guild=await discordApi(env,"/guilds/"+i.guild_id);
+ const actorIsOwner=guild?.owner_id===uid;
+ if(!actorIsOwner&&(!validSnowflake(requiredRole)||!actorRoles.includes(requiredRole)))return reply("Zugriff verweigert: Für /"+action+" ist die im VEXORA-Dashboard festgelegte Discord-Rolle erforderlich.");
  const botUser=await discordApi(env,"/users/@me");
  const [actor,target,roles,bot]=await Promise.all([
   discordApi(env,"/guilds/"+i.guild_id+"/members/"+uid),
@@ -926,10 +928,9 @@ async function moderationCommand(i,env,action){
   discordApi(env,"/guilds/"+i.guild_id+"/members/"+botUser.id)
  ]);
  if(!target?.user?.id)return reply("Das ausgewählte Mitglied ist nicht mehr auf diesem Server.");
+ if(targetId===guild?.owner_id)return reply("Der Serverbesitzer kann nicht moderiert werden.");
  if(targetId===bot?.user?.id)return reply("VEXORA kann sich nicht selbst moderieren.");
  const position=(member)=>Math.max(0,...(member?.roles||[]).map(id=>Number(roles.find(r=>r.id===id)?.position||0)));
- const guild=await discordApi(env,"/guilds/"+i.guild_id);
- const actorIsOwner=guild.owner_id===uid;
  if(!actorIsOwner&&position(target)>=position(actor))return reply("Du kannst kein Mitglied moderieren, dessen höchste Rolle gleich hoch oder höher als deine eigene ist.");
  if(position(target)>=position(bot))return reply("VEXORA kann dieses Mitglied wegen der Discord-Rollenhierarchie nicht moderieren. Verschiebe die VEXORA-Rolle über die Zielrolle.");
  if(action==="kick"){await discordApi(env,"/guilds/"+i.guild_id+"/members/"+targetId,"DELETE");return reply("👢 <@"+targetId+"> wurde vom Server entfernt. Die Person kann später erneut beitreten, sofern sie eine Einladung erhält."+(reason?"\nGrund: "+reason:""));}

@@ -89,8 +89,26 @@ function addEnv(ctx,node,gain,t,duration,peak){
 }
 function makeNoise(ctx){const b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.25),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
 function drum(ctx,out,kind,t,beat,vel,noise){
- if(kind===36){const o=ctx.createOscillator(),g=ctx.createGain();o.type="sine";o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(43,t+.14);g.gain.setValueAtTime(.9*vel,t);g.gain.exponentialRampToValueAtTime(.0001,t+.28);o.connect(g).connect(out);o.start(t);o.stop(t+.29)}
- else {const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=noise;f.type="highpass";f.frequency.value=kind===38?1300:kind===46?5000:7500;const dur=kind===38?.19:kind===46?.16:.055;g.gain.setValueAtTime((kind===38?.38:.16)*vel,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);src.connect(f).connect(g).connect(out);src.start(t);src.stop(t+dur)}
+ if(kind===36){
+  const o=ctx.createOscillator(),g=ctx.createGain(),click=ctx.createBufferSource(),f=ctx.createBiquadFilter(),cg=ctx.createGain();
+  o.type="sine";o.frequency.setValueAtTime(158,t);o.frequency.exponentialRampToValueAtTime(42,t+.145);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.98*vel,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.31);
+  o.connect(g).connect(out);o.start(t);o.stop(t+.32);
+  click.buffer=noise;f.type="highpass";f.frequency.value=3200;cg.gain.setValueAtTime(.1*vel,t);cg.gain.exponentialRampToValueAtTime(.0001,t+.018);
+  click.connect(f).connect(cg).connect(out);click.start(t);click.stop(t+.02);
+ }else if(kind===38){
+  const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),body=ctx.createOscillator(),bg=ctx.createGain();
+  src.buffer=noise;f.type="highpass";f.frequency.value=1450;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.32*vel,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.19);
+  src.connect(f).connect(g).connect(out);src.start(t);src.stop(t+.2);
+  body.type="triangle";body.frequency.setValueAtTime(205,t);body.frequency.exponentialRampToValueAtTime(110,t+.085);bg.gain.setValueAtTime(.0001,t);bg.gain.exponentialRampToValueAtTime(.12*vel,t+.003);bg.gain.exponentialRampToValueAtTime(.0001,t+.12);
+  body.connect(bg).connect(out);body.start(t);body.stop(t+.13);
+ }else{
+  const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();
+  src.buffer=noise;f.type="highpass";f.frequency.value=kind===46?4800:kind===49?7200:kind===51?6200:7600;
+  const dur=kind===46?.18:kind===49?.62:kind===51?.24:.052,level=kind===49?.24:kind===51?.15:.16;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(level*vel,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  src.connect(f).connect(g).connect(out);src.start(t);src.stop(t+dur);
+ }
 }
 async function renderBeat(){
  const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)throw Error("Dein Browser unterstützt den Audio-Export nicht.");
@@ -107,7 +125,7 @@ async function renderBeat(){
   if((t.delay||0)>.001){const delay=ctx.createDelay(1),feedback=ctx.createGain(),wet=ctx.createGain();delay.delayTime.value=beat*.75;feedback.gain.value=.22;wet.gain.value=t.delay*.3;pan.connect(delay);delay.connect(feedback).connect(delay);delay.connect(wet).connect(master)}
   for(let fullBar=0;fullBar<bars;fullBar++){
    const patternBar=fullBar%4;
-   for(const n of t.notes){if(n.bar!==patternBar)continue;const at=(fullBar*4+n.step/4)*beat,dur=Math.max(.055,n.len*beat/4),vel=n.velocity;
+   for(const n of t.notes){if(n.bar!==patternBar)continue;const swing=(n.step%2===1&&t.type==="drums")?beat*.018:0;const at=(fullBar*4+n.step/4)*beat+swing,dur=Math.max(.055,n.len*beat/4),variation=1+(((fullBar*7+n.step*3)%5)-2)*.035,vel=Math.max(.08,Math.min(1,n.velocity*variation));
     if(t.type==="drums"){drum(ctx,gain,n.pitch,at,beat,vel,noise);continue}
     const hz=midiHz(n.pitch),inst=t.instrument;
     if(inst==="Piano"||inst==="Pluck"){
@@ -117,6 +135,7 @@ async function renderBeat(){
       if(inst==="Reese Bass"||inst==="Rave Lead"){const o2=ctx.createOscillator(),g2=ctx.createGain();o2.type="sawtooth";o2.frequency.value=hz*(inst==="Rave Lead"?1.005:.997);g2.gain.value=vel*.07;o2.connect(g2).connect(gain);o2.start(at);o2.stop(at+dur+.01)}
     }
    }
+   if(t.type==="drums"&&fullBar%8===7){const fillStart=(fullBar*4+3)*beat;for(let roll=0;roll<4;roll++)drum(ctx,gain,38,fillStart+roll*beat/4,beat,.42+roll*.1,noise);drum(ctx,gain,49,(fullBar+1)*4*beat,.25,.5,noise)}
   }
  }
  const rendered=await ctx.startRendering();

@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/duty-economy-foundation
+      - music-studio/**
   pull_request:
     branches:
       - main

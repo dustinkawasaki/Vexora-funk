@@ -1,6 +1,7 @@
 import { VexoraAudioEngine } from "./engine.js";
 import { finalizeAudioBuffer } from "./mastering.js";
 import { saveSong } from "./song-library.js";
+import { analyzePitchKey, correctPitchBlob } from "./pitch-correction.js";
 import "./daw.js";
 (()=> {
  const recordBtn=document.getElementById('recordButton'),stopBtn=document.getElementById('stop'),playBtn=document.getElementById('play'),downloadBtn=document.getElementById('download');
@@ -20,76 +21,24 @@ import "./daw.js";
    audioContext=new(window.AudioContext||window.webkitAudioContext)();await audioContext.resume();analyser=audioContext.createAnalyser();analyser.fftSize=2048;audioContext.createMediaStreamSource(stream).connect(analyser);chunks=[];const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(audioUrl)URL.revokeObjectURL(audioUrl);audioUrl=URL.createObjectURL(blob);originalUrl=audioUrl;originalBlob=blob;player.src=audioUrl;applyTuneBtn.disabled=false;restoreBtn.disabled=true;tuneStatus.textContent='Aufnahme bereit für Auto-Tune.';player.hidden=false;playBtn.disabled=false;downloadBtn.disabled=false;downloadBtn.dataset.type=blob.type;setStatus('Aufnahme fertig. Du kannst sie anhören oder speichern.');
    window.dispatchEvent(new CustomEvent('vexora:source-ready',{detail:{name:'Mikrofonaufnahme'}}));stream?.getTracks().forEach(t=>t.stop());stream=null;audioContext?.close();audioContext=null;analyser=null;drawIdle();recordBtn.disabled=false;stopBtn.disabled=true};recorder.start();stopBtn.disabled=false;setStatus('Aufnahme läuft …');draw()}catch(e){recordBtn.disabled=false;const messages={NotAllowedError:'Mikrofonzugriff wurde nicht erlaubt. Bitte in den Website-Einstellungen das Mikrofon freigeben und erneut versuchen.',PermissionDeniedError:'Mikrofonzugriff wurde blockiert. Bitte die Mikrofonberechtigung im Browser freigeben.',NotFoundError:'Es wurde kein Mikrofon gefunden. Bitte prüfe dein angeschlossenes Mikrofon.',NotReadableError:'Das Mikrofon wird gerade von einer anderen App verwendet oder ist nicht verfügbar.',SecurityError:'Der Browser blockiert das Mikrofon, weil die Verbindung nicht sicher ist.'};setStatus(messages[e.name]||e.message||'Mikrofonzugriff fehlgeschlagen. Bitte Berechtigung und Mikrofon prüfen.');stream?.getTracks().forEach(t=>t.stop());stream=null;audioContext?.close();audioContext=null;analyser=null;drawIdle()}}
  
- const SCALE_STEPS={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11]};
- function detectPitch(data,start,rate){
-   const size=1024,mid=Math.min(data.length-size,Math.max(0,start));
-   let mean=0;for(let i=0;i<size;i++)mean+=data[mid+i];mean/=size;
-   let rms=0;for(let i=0;i<size;i++){const v=data[mid+i]-mean;rms+=v*v}
-   if(Math.sqrt(rms/size)<0.008)return null;
-   const minLag=Math.max(20,Math.floor(rate/500)),maxLag=Math.min(500,Math.floor(rate/75));
-   let bestLag=-1,best=-1;
-   for(let lag=minLag;lag<=maxLag;lag++){
-     let sum=0,a=0,b=0;
-     for(let i=0;i<size-lag;i++){const x=data[mid+i]-mean,y=data[mid+i+lag]-mean;sum+=x*y;a+=x*x;b+=y*y}
-     const score=sum/Math.sqrt((a*b)||1);
-     if(score>best){best=score;bestLag=lag}
-   }
-   if(best<0.58||bestLag<1)return null;
-   return 69+12*Math.log2((rate/bestLag)/440);
- }
- function nearestScaleMidi(midi,key,scale){
-   const steps=SCALE_STEPS[scale]||SCALE_STEPS.minor;
-   const base=Math.round(midi),candidates=[];
-   for(let n=base-12;n<=base+12;n++)if(steps.includes(((n-key)%12+12)%12))candidates.push(n);
-   return candidates.reduce((a,b)=>Math.abs(b-midi)<Math.abs(a-midi)?b:a,candidates[0]);
- }
- async function makeWav(blob){
-   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('Web Audio wird in diesem Browser nicht unterstützt.');
-   const ac=new AC();try{
-     const input=await ac.decodeAudioData(await blob.arrayBuffer());
-     const sr=input.sampleRate,length=input.length,channels=input.numberOfChannels;
-     const src=Array.from({length:channels},(_,c)=>input.getChannelData(c));
-     const mono=new Float32Array(length);for(let i=0;i<length;i++){for(let c=0;c<channels;c++)mono[i]+=src[c][i]/channels}
-     const out=Array.from({length:channels},()=>new Float32Array(length));
-     const weight=new Float32Array(length),grain=2048,hop=512,key=Number(document.getElementById('tuneKey').value),scale=document.getElementById('tuneScale').value,baseStrength=Number(tuneAmount.value)/100,auto=document.getElementById('autoDirector').checked;
-     let previous=null,stable=0,sustainedFrames=0,overdriveFrames=0,sustainedSections=0,inSustain=false;
-     for(let pos=0;pos<length;pos+=hop){
-       const midi=detectPitch(mono,Math.max(0,pos+Math.floor(grain/2)-512),sr);
-       let ratio=1;
-       if(midi!==null){
-         const target=nearestScaleMidi(midi,key,scale),difference=target-midi;
-         if(previous!==null&&Math.abs(midi-previous)<0.9){stable++;sustainedFrames++}else{stable=0;sustainedFrames=1;inSustain=false}
-         let strength=baseStrength;
-         const sustainThreshold=Math.max(8,Math.round((sr/hop)*0.32));
-         if(auto){
-           if(sustainedFrames>=sustainThreshold){
-             strength=Math.min(1.65,baseStrength*1.55);
-             if(!inSustain){sustainedSections++;inSustain=true}
-             overdriveFrames++;
-           }else if(stable<2){strength=baseStrength*0.58}
-           else{strength=baseStrength*0.82}
-         }
-         ratio=Math.pow(2,(difference*strength)/12);previous=midi;
-       }else{previous=null;stable=0;sustainedFrames=0;inSustain=false}
-       for(let i=0;i<grain&&pos+i<length;i++){
-         const sourcePos=pos+(i-grain/2)*ratio+grain/2;
-         const lo=Math.floor(sourcePos),frac=sourcePos-lo;if(lo<0||lo+1>=length)continue;
-         const window=0.5-0.5*Math.cos(2*Math.PI*i/(grain-1));
-         weight[pos+i]+=window;
-         for(let c=0;c<channels;c++)out[c][pos+i]+=(src[c][lo]*(1-frac)+src[c][lo+1]*frac)*window;
-       }
-       if(pos%(hop*160)===0){tuneStatus.textContent='VEXORA analysiert und korrigiert … '+Math.round(pos/length*100)+'%';await new Promise(resolve=>setTimeout(resolve,0))}
-     }
-     for(let i=0;i<length;i++){const w=weight[i]||1;for(let c=0;c<channels;c++)out[c][i]/=w}
-     const bytes=44+length*channels*2,buffer=new ArrayBuffer(bytes),view=new DataView(buffer);
-     const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i))};
-     write(0,'RIFF');view.setUint32(4,bytes-8,true);write(8,'WAVE');write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sr,true);view.setUint32(28,sr*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,bytes-44,true);
-     let offset=44;for(let i=0;i<length;i++)for(let c=0;c<channels;c++){const s=Math.max(-1,Math.min(1,out[c][i]));view.setInt16(offset,s<0?s*32768:s*32767,true);offset+=2}
-     return {blob:new Blob([buffer],{type:'audio/wav'}),overdriveFrames,sustainedSections};
-   }finally{ac.close()}
+ let currentTuneMode='auto';
+ async function makeWav(blob,voiceInfo=null){
+   const detected=voiceInfo||(currentTuneMode==='auto'?await analyzeVoice(blob):{
+     key:Number(document.getElementById('tuneKey').value),
+     scale:document.getElementById('tuneScale').value
+   });
+   tuneStatus.textContent='VEXORA analysiert deine Stimme und korrigiert die Tonhöhe …';
+   return correctPitchBlob(blob,{
+     key:detected.key,
+     scale:detected.scale,
+     amount:Number(tuneAmount.value),
+     autoDirector:document.getElementById('autoDirector').checked,
+     onProgress:percent=>{tuneStatus.textContent='VEXORA Auto-Tune … '+percent+'%'}
+   });
  }
  tuneAmount.addEventListener('input',()=>tuneAmountValue.textContent=tuneAmount.value+'%');
  function setStudioMode(mode){
+   currentTuneMode=mode;
    const advanced=mode==='advanced';
    advancedSettings.hidden=!advanced;
    autoModeBtn.setAttribute('aria-pressed',String(!advanced));
@@ -124,25 +73,7 @@ import "./daw.js";
  function encodeMonoWav(samples,sr){const b=new ArrayBuffer(44+samples.length*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,b.byteLength-8,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,samples.length*2,true);for(let i=0,o=44;i<samples.length;i++,o+=2){const x=Math.max(-1,Math.min(1,samples[i]));v.setInt16(o,x<0?x*32768:x*32767,true)}return new Blob([b],{type:'audio/wav'})}
 
  function pitchClassName(n){return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((n%12)+12)%12]}
- async function analyzeVoice(blob){
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audioanalyse wird nicht unterstützt.');
-  const ac=new AC();try{
-   const decoded=await ac.decodeAudioData(await blob.arrayBuffer()),length=decoded.length,sr=decoded.sampleRate;
-   const mono=new Float32Array(length);for(let c=0;c<decoded.numberOfChannels;c++){const ch=decoded.getChannelData(c);for(let i=0;i<length;i++)mono[i]+=ch[i]/decoded.numberOfChannels}
-   const histogram=new Array(12).fill(0),notes=[];
-   const step=Math.max(1024,Math.floor(sr*.12));
-   for(let pos=0;pos+1024<length;pos+=step){const p=detectPitch(mono,pos,sr);if(p!==null&&p>=42&&p<=88){const midi=Math.round(p);histogram[((midi%12)+12)%12]++;notes.push(midi)}}
-   if(!notes.length)throw Error('Ich konnte keine stabile Gesangstonhöhe erkennen. Nimm die Stimme bitte klar und ohne laute Hintergrundmusik auf.');
-   const major=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],minor=[6.33,2.68,3.52,5.38,2.6,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
-   let best={score:-Infinity,key:0,scale:'minor'};
-   for(let key=0;key<12;key++)for(const scale of ['major','minor']){
-    const profile=scale==='major'?major:minor;let score=0;
-    for(let pc=0;pc<12;pc++)score+=histogram[(pc+key)%12]*profile[pc];
-    if(score>best.score)best={score,key,scale};
-   }
-   notes.sort((a,b)=>a-b);return {key:best.key,scale:best.scale,medianMidi:notes[Math.floor(notes.length/2)],pitchClass:pitchClassName(best.key),samples:notes.length};
-  }finally{await ac.close()}
- }
+ async function analyzeVoice(blob){return analyzePitchKey(blob)}
  function encodeStereoWav(left,right,sr){
   const frames=Math.max(left.length,right.length),buffer=new ArrayBuffer(44+frames*4),v=new DataView(buffer);
   const write=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
@@ -228,7 +159,7 @@ import "./daw.js";
    if(window.__vexoraDAWSettings?.tuneAmount!==undefined)tuneAmount.value=String(window.__vexoraDAWSettings.tuneAmount);
    tuneStatus.textContent='Erkannte musikalische Basis: '+voiceInfo.pitchClass+' '+(voiceInfo.scale==='major'?'Dur':'Moll')+'. Auto-Tune wird vorbereitet …';
    const dawSettings=window.__vexoraDAWSettings||{};
-   const tuned=await makeWav(originalBlob);
+   const tuned=await makeWav(originalBlob,voiceInfo);
    songStatus.textContent='Stimme wird korrigiert. VEXORA bereitet deinen Beat vor …';
    const beatBlob=window.__vexoraCustomBeatBlob||await composeLocalBeat(voiceInfo);
    window.__vexoraCustomBeatBlob=null;

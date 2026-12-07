@@ -1,6 +1,6 @@
 const TERMS = {
   green: [
-    "arschloch", "vollidiot", "idiot", "dummkopf", "trottel", "depp",
+    "arschloch", "arschloecher", "vollidiot", "idiot", "dummkopf", "dummkoepfe", "trottel", "depp",
     "bastard", "arschgeige", "versager", "wichser", "mistkerl", "dumpfbacke"
   ],
   medium: [
@@ -18,7 +18,7 @@ function normalize(value) {
     .toLowerCase()
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
-    .replace(/[0]/g, "o").replace(/[1!|]/g, "i").replace(/[3]/g, "e")
+    .replace(/[0]/g, "o").replace(/[1]/g, "i").replace(/[3]/g, "e")
     .replace(/[4@]/g, "a").replace(/[5$]/g, "s").replace(/[7]/g, "t")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
@@ -34,7 +34,7 @@ function matchesTerm(message, term) {
   const words = normalizedTerm.split(/\s+/).filter(Boolean);
   if (!words.length) return false;
   const spaced = words.map(word => [...word].map(escapeRegExp).join("[\\s._*\\-]*")).join("\\s+");
-  return new RegExp("(^|[^a-z0-9])" + spaced + "($|[^a-z0-9])", "i").test(message);
+  return new RegExp("(^|[^a-z0-9])" + spaced + "(?:e|en|er|ern|es|s|n|isch|ische|ischen|ischer|isches)?($|[^a-z0-9])", "i").test(message);
 }
 
 export function classifyInsult(content, options = {}) {

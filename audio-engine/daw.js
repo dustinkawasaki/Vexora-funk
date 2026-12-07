@@ -135,7 +135,7 @@ async function renderBeat(){
       if(inst==="Reese Bass"||inst==="Rave Lead"){const o2=ctx.createOscillator(),g2=ctx.createGain();o2.type="sawtooth";o2.frequency.value=hz*(inst==="Rave Lead"?1.005:.997);g2.gain.value=vel*.07;o2.connect(g2).connect(gain);o2.start(at);o2.stop(at+dur+.01)}
     }
    }
-   if(t.type==="drums"&&fullBar%8===7){const fillStart=(fullBar*4+3)*beat;for(let roll=0;roll<4;roll++)drum(ctx,gain,38,fillStart+roll*beat/4,beat,.42+roll*.1,noise);drum(ctx,gain,49,(fullBar+1)*4*beat,.25,.5,noise)}
+   if(t.type==="drums"&&fullBar%8===7){const fillStart=(fullBar*4+3)*beat;for(let roll=0;roll<4;roll++)drum(ctx,gain,38,fillStart+roll*beat/4,beat,.42+roll*.1,noise);if(fullBar+1<bars)drum(ctx,gain,49,(fullBar+1)*4*beat,.25,.5,noise)}
   }
  }
  const rendered=await ctx.startRendering();

@@ -1127,15 +1127,19 @@ async function ownerSupportConfigApi(req,env){
  return apiJson(req,{ok:true,support_channel_id:channelId});
 }
 async function registerDiscordCommands(env){if(!env.DISCORD_BOT_TOKEN||!env.DISCORD_APPLICATION_ID)throw Error("Discord-Konfiguration fehlt");const h={Authorization:"Bot "+env.DISCORD_BOT_TOKEN,"Content-Type":"application/json"};const base="https://discord.com/api/v10/applications/"+env.DISCORD_APPLICATION_ID;const clear=await fetch(base+"/commands",{method:"PUT",headers:h,body:"[]"});if(!clear.ok)throw Error("Globale Discord-Befehle konnten nicht bereinigt werden: "+clear.status);const u=new URL("/rest/v1/vexora_guild_settings",env.SUPABASE_URL);u.searchParams.set("select","guild_id,settings");const sr=await fetch(u,{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}});if(!sr.ok)throw Error("Serverliste konnte nicht geladen werden: "+sr.status);const rows=await sr.json();for(const row of rows){if(!validSnowflake(row.guild_id))continue;const list=commands.filter(c=>c.name!=="setup"||row.settings?.setupCommandEnabled===true);const r=await fetch(base+"/guilds/"+row.guild_id+"/commands",{method:"PUT",headers:h,body:JSON.stringify(list)});if(!r.ok)console.log(JSON.stringify({event:"guild_command_registration_failed",guild:row.guild_id,status:r.status,body:(await r.text()).slice(0,300)}));}return{guilds:rows.length}}
-async function updateDeployNotification(env,release){
- if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY||!env.DISCORD_BOT_TOKEN)throw Error("VEXORA-Dienste sind nicht vollständig konfiguriert");
+async function saveDeployRelease(env,release){
+ if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY)throw Error("Supabase ist nicht vollständig konfiguriert");
  const version=String(release.version||"").slice(0,40),title=String(release.title||"VEXORA-Änderungen").slice(0,180),summary=String(release.summary||"Ein neues VEXORA-Update wurde erfolgreich bereitgestellt.").slice(0,700),details=String(release.details||summary).slice(0,2200),commit=String(release.commit||"").slice(0,64);
  if(!version||!/^v?[A-Za-z0-9._-]+$/.test(version))throw Error("Ungültige Release-Version");
- const baseHeaders={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
- const saved=await fetch(new URL("/rest/v1/vexora_releases",env.SUPABASE_URL),{method:"POST",headers:{...baseHeaders,Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({version,title,summary,details,commit_sha:commit||null,published_at:new Date().toISOString()})});
+ const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
+ const saved=await fetch(new URL("/rest/v1/vexora_releases",env.SUPABASE_URL),{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=representation"},body:JSON.stringify({version,title,summary,details,commit_sha:commit||null,published_at:new Date().toISOString()})});
  if(!saved.ok)throw Error("Release konnte nicht im Infocenter gespeichert werden: "+saved.status+" "+(await saved.text()).slice(0,180));
- const inserted=await saved.json();
- if(!Array.isArray(inserted)||inserted.length===0){console.log(JSON.stringify({event:"deploy_release_duplicate",version,commit}));return{duplicate:true,version}}
+ const inserted=await saved.json();return Array.isArray(inserted)&&inserted.length>0;
+}
+async function updateDeployNotification(env,release){
+ if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY||!env.DISCORD_BOT_TOKEN)throw Error("VEXORA-Dienste sind nicht vollständig konfiguriert");
+ const version=String(release.version||"").slice(0,40),title=String(release.title||"VEXORA-Änderungen").slice(0,180),summary=String(release.summary||"Ein neues VEXORA-Update wurde erfolgreich bereitgestellt.").slice(0,700),details=String(release.details||summary).slice(0,2200);
+ const baseHeaders={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  const settingsUrl=new URL("/rest/v1/vexora_guild_settings",env.SUPABASE_URL);settingsUrl.searchParams.set("select","guild_id,settings");
  const settingsResponse=await fetch(settingsUrl,{headers:baseHeaders});
  if(!settingsResponse.ok)throw Error("VEXORA-Serverliste konnte nicht geladen werden: "+settingsResponse.status);
@@ -1179,8 +1183,10 @@ async function updateDeployApi(req,env,ctx){
  if(event!=="success")return Response.json({error:"invalid_event"},{status:400});
  const release={version:body.version,title:body.title,summary:body.summary,details:body.details,commit:body.commit};
  if(!release.version||!release.title)return Response.json({error:"missing_release_metadata"},{status:400});
+ let inserted;try{inserted=await saveDeployRelease(env,release)}catch(e){const detail=String(e?.message||e).slice(0,240);console.log(JSON.stringify({event:"deploy_release_save_failed",message:detail}));return Response.json({error:"release_save_failed",detail},{status:502})}
+ if(!inserted)return Response.json({ok:true,duplicate:true,version:String(release.version).slice(0,40)},{status:202});
  ctx.waitUntil(updateDeployNotification(env,release).catch(e=>console.log(JSON.stringify({event:"deploy_release_notice_failed",message:String(e?.message||e).slice(0,180)}))));
- return Response.json({ok:true,queued:true,version:String(release.version).slice(0,40)},{status:202});
+ return Response.json({ok:true,queued:true,saved:true,version:String(release.version).slice(0,40)},{status:202});
 }
 async function updateDeployNotificationFailure(env){
  if(!env.DISCORD_BOT_TOKEN)return;

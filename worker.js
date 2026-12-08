@@ -1187,7 +1187,7 @@ async function pollVexoraReleases(env){
  else{const index=releases.findIndex(r=>r.tag_name===latestVersion);pending=index>=0?releases.slice(index+1):releases.slice(-1);}
  for(const item of pending){
   const title=String(item.name||("VEXORA "+item.tag_name)).slice(0,180),details=String(item.body||title).slice(0,2200);
-  const release={version:item.tag_name,title,summary:"VEXORA wurde erfolgreich aktualisiert: "+title,details,commit:item.target_commitish||"",publishedAt:item.published_at};
+  const release={version:item.tag_name,title,summary:"VEXORA wurde erfolgreich aktualisiert: "+title,details,commit:"",publishedAt:item.published_at};
   const inserted=await saveDeployRelease(env,release);
   if(inserted)await updateDeployNotification(env,release);
  }

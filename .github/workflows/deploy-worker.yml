@@ -45,6 +45,36 @@ jobs:
           echo "::error::VEXORA Worker health check failed."
           exit 1
 
+      - name: Publish VEXORA Infocenter release and notifications
+        if: success()
+        env:
+          SETUP_SECRET: ${{ secrets.SETUP_SECRET }}
+          RELEASE_VERSION: v${{ github.run_number }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: |
+          if [ -z "$SETUP_SECRET" ]; then
+            echo "::warning::SETUP_SECRET is missing; the Worker deployment succeeded, but the release message could not be published."
+            exit 0
+          fi
+          TITLE="$(git log -1 --pretty=%s)"
+          DETAILS="$(git log -1 --pretty=%b)"
+          if [ -z "$DETAILS" ]; then
+            DETAILS="$TITLE"
+          fi
+          jq -n \
+            --arg version "$RELEASE_VERSION" \
+            --arg title "$TITLE" \
+            --arg summary "VEXORA wurde erfolgreich aktualisiert: $TITLE" \
+            --arg details "$DETAILS" \
+            --arg commit "$RELEASE_COMMIT" \
+            '{event:"success",version:$version,title:$title,summary:$summary,details:$details,commit:$commit}' \
+            > /tmp/vexora-release.json
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://vexora-discord.dustinleon11.workers.dev/internal/update/notify" \
+            -H "Content-Type: application/json" \
+            -H "X-Setup-Secret: $SETUP_SECRET" \
+            --data-binary @/tmp/vexora-release.json
+
       - name: Notify developer if deployment fails
         if: failure()
         env:

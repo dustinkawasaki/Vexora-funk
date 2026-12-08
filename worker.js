@@ -1036,6 +1036,10 @@ async function notificationPreferencesApi(req,env){
   const rows=await r.json();return apiJson(req,{updateDmEnabled:rows[0]?.update_dm_enabled===true});
  }
  if(req.method==="POST"){
+  const consentUrl=new URL("/rest/v1/vexora_dashboard_consents",env.SUPABASE_URL);consentUrl.searchParams.set("select","terms_version,privacy_version");consentUrl.searchParams.set("user_id","eq."+userId);
+  const consentResponse=await fetch(consentUrl,{headers});if(!consentResponse.ok)return apiJson(req,{error:"consent_check_failed"},502);
+  const consentRows=await consentResponse.json(),consent=consentRows[0];
+  if(!consent||consent.terms_version!==DASHBOARD_TERMS_VERSION||consent.privacy_version!==DASHBOARD_PRIVACY_VERSION)return apiJson(req,{error:"consent_required"},403);
   let body;try{body=await req.json()}catch{return apiJson(req,{error:"invalid_json"},400)}
   if(typeof body?.updateDmEnabled!=="boolean")return apiJson(req,{error:"invalid_preference"},400);
   const enabled=body.updateDmEnabled;

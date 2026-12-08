@@ -45,6 +45,18 @@ jobs:
           echo "::error::VEXORA Worker health check failed."
           exit 1
 
+      - name: Verify VEXORA Infocenter storage
+        run: |
+          for attempt in $(seq 1 6); do
+            if curl --fail --silent --show-error "https://vexora-discord.dustinleon11.workers.dev/api/infocenter" >/tmp/vexora-infocenter.json; then
+              cat /tmp/vexora-infocenter.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::VEXORA Infocenter API is not ready or its database table is unavailable."
+          exit 1
+
       - name: Create VEXORA release after successful deployment
         if: success()
         env:

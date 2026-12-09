@@ -1,5 +1,6 @@
 import { EmbedBuilder, Events, PermissionsBitField } from "discord.js";
 import { getGuildEnv } from "../config/guildConfig.js";
+import { hasBotTeamRole } from "../security/permissions.js";
 
 const DISCORD_ID = /^\d{17,20}$/;
 
@@ -7,12 +8,33 @@ function configuredIds(value = "") {
   return new Set(value.split(",").map(value => value.trim()).filter(id => DISCORD_ID.test(id)));
 }
 
-export function isGlobalBotModerator(userId) {
+export async function isGlobalBotModerator(userId) {
   const allowed = new Set([
     ...configuredIds(process.env.VEXORA_DEVELOPER_IDS),
     ...configuredIds(process.env.VEXORA_BOT_MODERATOR_IDS),
   ]);
-  return allowed.has(userId);
+  if (!DISCORD_ID.test(userId)) return false;
+
+  let account = null;
+  try {
+    const { base, key } = getSupabaseConfig();
+    const url = new URL("/rest/v1/vexora_bot_users", base);
+    url.searchParams.set("select", "bot_role,global_banned");
+    url.searchParams.set("user_id", "eq." + userId);
+    url.searchParams.set("limit", "1");
+    const response = await fetch(url, {
+      headers: { apikey: key, Authorization: "Bearer " + key },
+    });
+    if (!response.ok) throw new Error("Supabase bot-team lookup failed: " + response.status);
+    const rows = await response.json();
+    account = rows[0] || null;
+  } catch (error) {
+    console.warn("VEXORA: Interne Bot-Rolle konnte nicht geprüft werden:", error?.message || error);
+    return allowed.has(userId);
+  }
+
+  if (account?.global_banned === true) return false;
+  return allowed.has(userId) || hasBotTeamRole(account, "moderator");
 }
 
 function getSupabaseConfig() {

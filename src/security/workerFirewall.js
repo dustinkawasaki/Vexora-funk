@@ -38,7 +38,7 @@ export async function enforceRequestBoundary(request, allowedOrigin) {
           if (done) break;
           total += value.byteLength;
           if (total > maxBytes) {
-            await reader.cancel();
+            reader.cancel().catch(() => null);
             return blocked(413, "request_too_large");
           }
         }

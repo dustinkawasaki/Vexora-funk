@@ -9,29 +9,57 @@ import {
 const origin = "https://dustinkawasaki.github.io";
 
 test("allows the configured dashboard origin", async () => {
-  const request = new Request("https://vexora.example/health", {
-    headers: { Origin: origin },
-  });
+  const request = {
+    url: "https://vexora.example/health",
+    method: "GET",
+    headers: new Headers({ Origin: origin }),
+    body: null,
+    redirect: "follow",
+  };
   const result = await enforceRequestBoundary(request, origin);
   assert.equal(result.response, undefined);
   assert.equal(result.request.url, request.url);
 });
 
 test("blocks an untrusted browser origin", async () => {
-  const request = new Request("https://vexora.example/api/me", {
-    headers: { Origin: "https://attacker.example" },
-  });
+  const request = {
+    url: "https://vexora.example/api/me",
+    method: "GET",
+    headers: new Headers({ Origin: "https://attacker.example" }),
+    body: null,
+    redirect: "follow",
+  };
   const result = await enforceRequestBoundary(request, origin);
   assert.equal(result.response.status, 403);
   assert.deepEqual(await result.response.json(), { error: "origin_blocked" });
 });
 
-test("rejects an oversized request before the route handler runs", async () => {
-  const request = new Request("https://vexora.example/api/config", {
-    method: "POST",
-    headers: { Origin: origin },
-    body: "x".repeat(1024 * 1024 + 1),
+test("rejects an oversized request body while streaming", async () => {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(1024 * 1024 + 1));
+      controller.close();
+    },
   });
+  const request = {
+    url: "https://vexora.example/api/config",
+    method: "POST",
+    headers: new Headers({ Origin: origin }),
+    body,
+    redirect: "follow",
+  };
+  const result = await enforceRequestBoundary(request, origin);
+  assert.equal(result.response.status, 413);
+});
+
+test("rejects oversized declared Content-Length before reading the body", async () => {
+  const request = {
+    url: "https://vexora.example/api/config",
+    method: "POST",
+    headers: new Headers({ Origin: origin, "Content-Length": String(1024 * 1024 + 1) }),
+    body: null,
+    redirect: "follow",
+  };
   const result = await enforceRequestBoundary(request, origin);
   assert.equal(result.response.status, 413);
 });

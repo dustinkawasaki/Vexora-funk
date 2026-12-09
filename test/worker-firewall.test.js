@@ -12,16 +12,18 @@ test("allows the configured dashboard origin", async () => {
   const request = new Request("https://vexora.example/health", {
     headers: { Origin: origin },
   });
-  assert.equal(await enforceRequestBoundary(request, origin), null);
+  const result = await enforceRequestBoundary(request, origin);
+  assert.equal(result.response, undefined);
+  assert.equal(result.request.url, request.url);
 });
 
 test("blocks an untrusted browser origin", async () => {
   const request = new Request("https://vexora.example/api/me", {
     headers: { Origin: "https://attacker.example" },
   });
-  const response = await enforceRequestBoundary(request, origin);
-  assert.equal(response.status, 403);
-  assert.deepEqual(await response.json(), { error: "origin_blocked" });
+  const result = await enforceRequestBoundary(request, origin);
+  assert.equal(result.response.status, 403);
+  assert.deepEqual(await result.response.json(), { error: "origin_blocked" });
 });
 
 test("rejects an oversized request before the route handler runs", async () => {
@@ -30,8 +32,8 @@ test("rejects an oversized request before the route handler runs", async () => {
     headers: { Origin: origin },
     body: "x".repeat(1024 * 1024 + 1),
   });
-  const response = await enforceRequestBoundary(request, origin);
-  assert.equal(response.status, 413);
+  const result = await enforceRequestBoundary(request, origin);
+  assert.equal(result.response.status, 413);
 });
 
 test("rate-limits protected API routes through the global namespace", async () => {

@@ -66,13 +66,11 @@ jobs:
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: v${{ github.run_number }}
         run: |
-          TITLE="$(git log -1 --pretty=%s)"
-          DETAILS="$(git log -1 --pretty=%b)"
-          if [ -z "$DETAILS" ]; then
-            DETAILS="$TITLE"
-          fi
+          VERSION="$(node -p "require('./package.json').version")"
+          RELEASE_VERSION="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+          TITLE="VEXORA Bot ${VERSION} – Build ${GITHUB_RUN_NUMBER}"
+          DETAILS="$(cat RELEASE_NOTES.md)"
           if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
             gh release edit "$RELEASE_VERSION" --title "$TITLE" --notes "$DETAILS"
           else

@@ -27,8 +27,8 @@ test("blocks an untrusted browser origin", async () => {
 test("rejects an oversized request before the route handler runs", async () => {
   const request = new Request("https://vexora.example/api/config", {
     method: "POST",
-    headers: { Origin: origin, "Content-Length": String(1024 * 1024 + 1) },
-    body: "x",
+    headers: { Origin: origin },
+    body: "x".repeat(1024 * 1024 + 1),
   });
   const response = await enforceRequestBoundary(request, origin);
   assert.equal(response.status, 413);

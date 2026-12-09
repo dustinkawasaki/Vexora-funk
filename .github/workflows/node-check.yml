@@ -19,6 +19,8 @@ jobs:
           node-version: 20
       - name: Check JavaScript syntax
         run: npm run check
+      - name: Run security and permission tests
+        run: npm test
       - name: Check dashboard inline JavaScript
         run: |
           node --input-type=commonjs -e 'const fs=require("node:fs");const html=fs.readFileSync("dashboard.html","utf8");const match=html.match(/<script>\s*([\s\S]*?)<\/script>\s*<script src=/);if(!match)throw new Error("Dashboard inline script not found");fs.writeFileSync("/tmp/vexora-dashboard-inline.js",match[1]);'

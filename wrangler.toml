@@ -16,3 +16,11 @@ class_name = "VexoraMusicQuota"
 [[migrations]]
 tag = "vexora-music-quota-v1"
 new_sqlite_classes = ["VexoraMusicQuota"]
+
+[[durable_objects.bindings]]
+name = "API_RATE_LIMITER"
+class_name = "VexoraApiRateLimiter"
+
+[[migrations]]
+tag = "vexora-api-rate-limiter-v1"
+new_sqlite_classes = ["VexoraApiRateLimiter"]

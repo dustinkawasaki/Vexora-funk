@@ -23,7 +23,7 @@ export async function enforceRequestBoundary(request, allowedOrigin) {
   const maxBytes = path === "/api/music/send" ? 9 * 1024 * 1024 : 1024 * 1024;
   const declared = request.headers.get("Content-Length");
   if (declared !== null) {
-    if (!/^\\d+$/.test(declared)) return { response: blocked(400, "invalid_content_length") };
+    if (!/^\d+$/.test(declared)) return { response: blocked(400, "invalid_content_length") };
     if (Number(declared) > maxBytes) return { response: blocked(413, "request_too_large") };
   }
 

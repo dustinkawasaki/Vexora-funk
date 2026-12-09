@@ -1195,7 +1195,7 @@ async function pollVexoraReleases(env){
  const latestRows=await latestResponse.json(),latestVersion=latestRows[0]?.version||null;
  const response=await fetch("https://api.github.com/repos/dustinkawasaki/Vexora-funk/releases?per_page=10",{headers:{Accept:"application/vnd.github+json","User-Agent":"VEXORA-Infocenter"}});
  if(!response.ok)throw Error("GitHub-Veröffentlichungen konnten nicht geladen werden: "+response.status);
- const releases=(await response.json()).filter(r=>r&&!r.draft&&!r.prerelease&&r.tag_name&&r.published_at).sort((a,b)=>new Date(a.published_at)-new Date(b.published_at));
+ const releases=(await response.json()).filter(r=>r&&!r.draft&&!r.prerelease&&/^v\d+\.\d+\.\d+-build\.\d+$/.test(String(r.tag_name||""))&&r.published_at).sort((a,b)=>new Date(a.published_at)-new Date(b.published_at));
  if(!releases.length)return;
  let pending=[];
  if(!latestVersion)pending=releases.slice(-1);

@@ -333,7 +333,7 @@ client.on(Events.InteractionCreate, async interaction => {
       setupCommandState.set(interaction.guildId, false);
       return interaction.editReply({ content: `Leitstellen-Rolle gespeichert: <@&${role.id}>. Der Einrichtungsbefehl wurde wieder ausgeblendet. Du kannst ihn jederzeit im VEXORA-Dashboard erneut aktivieren.` });
     }
-    if (name === "kündigen") {
+    if (name === "kuendigen") {
       if (!interaction.guildId) return reply(interaction, "Diesen Befehl kannst du nur auf einem Discord-Server verwenden.");
       const profile = await callDutyRpc("vexora_get_job_profile", { p_guild_id: interaction.guildId, p_user_id: interaction.user.id });
       if (!profile.has_job || !profile.is_active) return reply(interaction, "Du hast aktuell keinen aktiven Beruf, den du kündigen könntest.");
@@ -402,7 +402,7 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (name === "vexora-hilfe") {
       return interaction.reply({ embeds: [new EmbedBuilder().setColor(0x2878ff).setTitle("VEXORA Bot – Hilfe").setDescription([
-        "**Wirtschaft:** /job, /einstempeln, /ausstempeln, /balance, /kündigen",
+        "**Wirtschaft:** /job, /einstempeln, /ausstempeln, /balance, /kuendigen",
         "**Moderation:** /warn, /kick, /ban, /clear",
         "**Globale Moderation:** /bot warn",
         "**Personal:** /promote, /demote, /einstellen (Berufsangebot per DM), /feuern",

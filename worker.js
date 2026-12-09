@@ -1105,7 +1105,35 @@ async function ownerSupportConfigApi(req,env){
  await saveGuildSettings(env,gid,settings,check.session.user.id);
  return apiJson(req,{ok:true,support_channel_id:channelId});
 }
-async function registerDiscordCommands(env){if(!env.DISCORD_BOT_TOKEN||!env.DISCORD_APPLICATION_ID)throw Error("Discord-Konfiguration fehlt");const h={Authorization:"Bot "+env.DISCORD_BOT_TOKEN,"Content-Type":"application/json"};const base="https://discord.com/api/v10/applications/"+env.DISCORD_APPLICATION_ID;const clear=await fetch(base+"/commands",{method:"PUT",headers:h,body:"[]"});if(!clear.ok)throw Error("Globale Discord-Befehle konnten nicht bereinigt werden: "+clear.status);const u=new URL("/rest/v1/vexora_guild_settings",env.SUPABASE_URL);u.searchParams.set("select","guild_id,settings");const sr=await fetch(u,{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}});if(!sr.ok)throw Error("Serverliste konnte nicht geladen werden: "+sr.status);const rows=await sr.json();for(const row of rows){if(!validSnowflake(row.guild_id))continue;const list=commands.filter(c=>c.name!=="setup"||row.settings?.setupCommandEnabled===true);const r=await fetch(base+"/guilds/"+row.guild_id+"/commands",{method:"PUT",headers:h,body:JSON.stringify(list)});if(!r.ok)console.log(JSON.stringify({event:"guild_command_registration_failed",guild:row.guild_id,status:r.status,body:(await r.text()).slice(0,300)}));}return{guilds:rows.length}}
+async function registerDiscordCommands(env){
+ if(!env.DISCORD_BOT_TOKEN||!env.DISCORD_APPLICATION_ID)throw Error("Discord-Konfiguration fehlt");
+ const h={Authorization:"Bot "+env.DISCORD_BOT_TOKEN,"Content-Type":"application/json"};
+ const base="https://discord.com/api/v10/applications/"+env.DISCORD_APPLICATION_ID;
+ const clear=await fetch(base+"/commands",{method:"PUT",headers:h,body:"[]"});
+ if(!clear.ok)throw Error("Globale Discord-Befehle konnten nicht bereinigt werden: "+clear.status);
+ const u=new URL("/rest/v1/vexora_guild_settings",env.SUPABASE_URL);u.searchParams.set("select","guild_id,settings");
+ const sr=await fetch(u,{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}});
+ if(!sr.ok)throw Error("Serverliste konnte nicht geladen werden: "+sr.status);
+ const rows=await sr.json();let registered=0,failed=0;
+ for(const row of rows){
+  if(!validSnowflake(row.guild_id))continue;
+  const list=commands.filter(c=>c.name!=="setup"||row.settings?.setupCommandEnabled===true);
+  const route=base+"/guilds/"+row.guild_id+"/commands";
+  const currentResponse=await fetch(route,{headers:h});
+  if(!currentResponse.ok)throw Error("Vorhandene Discord-Befehle konnten für Server "+row.guild_id+" nicht geladen werden: "+currentResponse.status);
+  const current=await currentResponse.json();
+  const merged=new Map((Array.isArray(current)?current:[]).filter(c=>c&&typeof c.name==="string").map(c=>{
+   const clean={...c};delete clean.id;delete clean.application_id;delete clean.guild_id;delete clean.version;return[clean.name,clean];
+  }));
+  for(const command of list)merged.set(command.name,command);
+  if(row.settings?.setupCommandEnabled!==true)merged.delete("setup");
+  merged.delete("kündigen");
+  const response=await fetch(route,{method:"PUT",headers:h,body:JSON.stringify([...merged.values()])});
+  if(!response.ok){failed++;console.log(JSON.stringify({event:"guild_command_registration_failed",guild:row.guild_id,status:response.status,body:(await response.text()).slice(0,300)}));continue;}
+  registered++;
+ }
+ return{guilds:rows.length,registered,failed};
+}
 async function saveDeployRelease(env,release){
  if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY)throw Error("Supabase ist nicht vollständig konfiguriert");
  const version=String(release.version||"").slice(0,40),title=String(release.title||"VEXORA-Änderungen").slice(0,180),summary=String(release.summary||"Ein neues VEXORA-Update wurde erfolgreich bereitgestellt.").slice(0,700),details=String(release.details||summary).slice(0,2200),commit=String(release.commit||"").slice(0,64);

@@ -383,7 +383,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (name === "bot") {
       if (!interaction.guildId) return reply(interaction, "Dieser Befehl kann nur auf einem Discord-Server verwendet werden.");
       if (interaction.options.getSubcommand() === "warn") {
-        if (!isGlobalBotModerator(interaction.user.id)) {
+        if (!(await isGlobalBotModerator(interaction.user.id))) {
           return reply(interaction, "Zugriff verweigert. Nur freigegebene VEXORA-Developer und Bot-Moderatoren dürfen globale Verwarnungen erstellen.");
         }
         const userId = interaction.options.getString("discord_id", true).trim();

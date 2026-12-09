@@ -43,3 +43,10 @@ export function isDispatcher(member, env = process.env) {
   const ids = getConfiguredRoleIds(env.VEXORA_DISPATCHER_ROLE_IDS);
   return member.roles.cache.some((role) => ids.has(role.id));
 }
+
+const BOT_TEAM_LEVELS = Object.freeze({ teammitglied: 1, moderator: 2, admin: 3 });
+
+export function hasBotTeamRole(user, minimum = "teammitglied") {
+  const required = BOT_TEAM_LEVELS[minimum] || Number.POSITIVE_INFINITY;
+  return BOT_TEAM_LEVELS[user?.bot_role] >= required && user?.global_banned !== true;
+}

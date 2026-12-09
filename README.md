@@ -7,8 +7,8 @@ Discord-Bot und Dashboard für VEXORA.
 - Slash-Befehle: `/vexora-status`, `/vexora-hilfe`, `/warn`, `/kick`, `/ban`, `/clear`
 - KI-Direktnachrichten: VEXORA antwortet auf normale Textnachrichten direkt im privaten Chat, ohne Slash-Befehl oder Präfix.
 - Serverbeitritt: Bei neu hinzugefügten Servern erhalten konfigurierte VEXORA-Developer Servername, ID, Besitzer und Mitgliederzahl per DM; die Bot-Aktivität zeigt die aktuelle Serveranzahl.
-- Globale Bot-Rollen: Änderungen an Teammitglied-, Moderator- und Admin-Rollen werden ausschließlich an konfigurierte VEXORA-Developer gemeldet.
-- Updates: Serverbesitzer erhalten bei jeder neuen Dashboard-Version eine DM mit Versionshinweisen.
+- Globale Bot-Rollen: Developer vergeben interne Teammitglied-, Moderator- und Admin-Ränge; neue Teammitglieder erhalten sofort eine DM. Bot-Inhaber, interne Teamrollen und ausdrücklich angemeldete Konten erhalten Release-DMs.
+- Updates: Bot-Developer/Owner und interne Bot-Teamrollen erhalten automatische Release-DMs; andere Nutzer nur nach ausdrücklicher DM-Anmeldung.
 - Globale Moderation: `/bot warn` speichert eine Verwarnung anhand der Discord-ID serverübergreifend
 - Personalverwaltung: `/promote`, `/demote`, `/einstellen`, `/feuern`
 - Fraktionen: Polizei, Rettungsdienst und Feuerwehr über Discord-Rollen
@@ -79,14 +79,17 @@ Ein dauerhaft verbundener Discord-Gateway-Bot benötigt einen Prozess, der durch
 - Discord-Bulk-Delete überspringt Nachrichten, die älter als 14 Tage sind.
 - Globale Verwarnungen sind vertrauliche Moderationshinweise und keine automatische Sanktion.
 
-## VEXORA SECURITY – one-way camera event bridge
-The Cloudflare Worker accepts signed event-only POST requests at `/api/security/event` and sends a Discord DM to exactly one server-configured recipient. It does not expose camera-control, video, image, microphone, audio, or camera-query endpoints.
+## VEXORA Security – eigenständig
 
-Configure these Worker settings in Cloudflare:
-- Secret `VEXORA_SECURITY_EVENT_SECRET`: exactly 64 hexadecimal characters; same value generated once in VEXORA Security.
-- Variable `VEXORA_SECURITY_ALERT_USER_ID`: the one Discord user ID that should receive security DMs.
-- Existing secret `DISCORD_BOT_TOKEN`: required for Discord DM delivery.
+VEXORA Security ist vollständig vom Discord-Bot getrennt. Es gibt keine Bot-Webhook-Route, keinen gemeinsamen Ereignis-Schlüssel und keine Kamera- oder Alarmweiterleitung an Discord. Die Security-App nutzt ausschließlich ihr eigenes Supabase-Projekt und ihre eigenen Schutzregeln.
 
-The request uses HMAC-SHA-256 over `timestamp + "." + raw JSON body`; timestamps older than 90 seconds are rejected. Only the event types `motion`, `camera_offline`, `camera_online`, `battery_low`, `security_update`, and `test_alarm` are accepted. Payloads are restricted to event ID, event type, camera name, and a short text detail. Mentions are disabled in the outgoing Discord message.
+## Rechteprüfung
 
-The endpoint is ingress-only: it does not return camera data or provide any reverse command channel. Discord delivery requires the recipient to allow DMs from the bot and the bot token to be valid. This bridge sends data to Cloudflare and Discord; it is therefore an external notification path, not a fully local-only connection.
+- **Server-Owner:** der echte Discord-Serverinhaber oder eine konfigurierte Rolle aus `OWNER_ROLE_IDS`.
+- **Server-Moderator:** eine Rolle aus `MODERATOR_ROLE_IDS`; der Server-Owner zählt ebenfalls als Moderator.
+- **Leitstelle:** nur Rollen-IDs aus `VEXORA_DISPATCHER_ROLE_IDS`.
+- **Moderationsaktionen:** VEXORA prüft die Discord-Berechtigung des ausführenden Mitglieds, die nötige Bot-Berechtigung und die Rollen-Hierarchie. Höhere Rollen, der Server-Owner und der Bot selbst können nicht von einem niedrigeren Akteur verwaltet werden.
+- **Interne Bot-Ränge:** `teammitglied`, `moderator` und `admin` werden global in `vexora_bot_users` gespeichert und sind keine Discord-Serverrollen. Nur konfigurierte Developer-IDs dürfen sie über das Dashboard vergeben. Teammitglieder bekommen Release-DMs; Moderator/Admin bekommen zusätzlich interne Bot-Funktionen. Globale Bot-Sperren dürfen nur Admins/Developer verwalten.
+- `VEXORA_BOT_MODERATOR_IDS` bleibt als zusätzliche ältere Freigabeliste für `/bot warn` erhalten.
+
+Die Server-Rollen werden anhand ihrer Discord-Rollen-IDs geprüft, nicht anhand der sichtbaren Rollennamen.

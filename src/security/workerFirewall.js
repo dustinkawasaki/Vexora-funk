@@ -17,39 +17,52 @@ function blocked(status, error, extra = {}) {
 
 export async function enforceRequestBoundary(request, allowedOrigin) {
   const origin = request.headers.get("Origin");
-  if (origin && origin !== allowedOrigin) return blocked(403, "origin_blocked");
+  if (origin && origin !== allowedOrigin) return { response: blocked(403, "origin_blocked") };
 
   const path = new URL(request.url).pathname;
   const maxBytes = path === "/api/music/send" ? 9 * 1024 * 1024 : 1024 * 1024;
   const declared = request.headers.get("Content-Length");
   if (declared !== null) {
-    if (!/^\\d+$/.test(declared)) return blocked(400, "invalid_content_length");
-    if (Number(declared) > maxBytes) return blocked(413, "request_too_large");
+    if (!/^\\d+$/.test(declared)) return { response: blocked(400, "invalid_content_length") };
+    if (Number(declared) > maxBytes) return { response: blocked(413, "request_too_large") };
   }
 
-  if (request.body && request.method !== "GET" && request.method !== "HEAD") {
-    let reader;
-    try {
-      reader = request.clone().body?.getReader();
-      if (reader) {
-        let total = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          total += value.byteLength;
-          if (total > maxBytes) {
-            reader.cancel().catch(() => null);
-            return blocked(413, "request_too_large");
-          }
-        }
+  if (!request.body || request.method === "GET" || request.method === "HEAD") {
+    return { request };
+  }
+
+  try {
+    const reader = request.body.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        reader.cancel().catch(() => null);
+        return { response: blocked(413, "request_too_large") };
       }
-    } catch {
-      return blocked(400, "invalid_request_body");
+      chunks.push(value);
     }
-  }
-  return null;
-}
 
+    const body = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const forwarded = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body,
+      redirect: request.redirect,
+    });
+    return { request: forwarded };
+  } catch {
+    return { response: blocked(400, "invalid_request_body") };
+  }
+}
 function ratePolicy(path) {
   if (path === "/api/music/send") return { limit: 6, windowMs: 60_000 };
   if (path.startsWith("/api/")) return { limit: 90, windowMs: 60_000 };

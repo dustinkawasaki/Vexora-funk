@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  enforceRequestBoundary,
+  enforceGlobalRateLimit,
+  VexoraApiRateLimiter,
+} from "../src/security/workerFirewall.js";
+
+const origin = "https://dustinkawasaki.github.io";
+
+test("allows the configured dashboard origin", async () => {
+  const request = new Request("https://vexora.example/health", {
+    headers: { Origin: origin },
+  });
+  assert.equal(await enforceRequestBoundary(request, origin), null);
+});
+
+test("blocks an untrusted browser origin", async () => {
+  const request = new Request("https://vexora.example/api/me", {
+    headers: { Origin: "https://attacker.example" },
+  });
+  const response = await enforceRequestBoundary(request, origin);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "origin_blocked" });
+});
+
+test("rejects an oversized request before the route handler runs", async () => {
+  const request = new Request("https://vexora.example/api/config", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Length": String(1024 * 1024 + 1) },
+    body: "x",
+  });
+  const response = await enforceRequestBoundary(request, origin);
+  assert.equal(response.status, 413);
+});
+
+test("rate-limits protected API routes through the global namespace", async () => {
+  let captured;
+  const env = {
+    API_RATE_LIMITER: {
+      idFromName: value => value,
+      get: () => ({
+        fetch: async (_url, init) => {
+          captured = JSON.parse(init.body);
+          return Response.json({ allowed: false, retryAfter: 17 });
+        },
+      }),
+    },
+  };
+  const request = new Request("https://vexora.example/api/config", {
+    headers: { "CF-Connecting-IP": "203.0.113.5" },
+  });
+  const response = await enforceGlobalRateLimit(request, env);
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get("Retry-After"), "17");
+  assert.deepEqual(captured, { limit: 90, windowMs: 60_000 });
+});
+
+test("fails closed if the global limiter binding is missing", async () => {
+  const request = new Request("https://vexora.example/api/config");
+  const response = await enforceGlobalRateLimit(request, {});
+  assert.equal(response.status, 503);
+});
+
+test("Durable Object enforces its configured window limit", async () => {
+  const values = new Map();
+  const storage = {
+    transaction: async callback => callback({
+      get: async key => values.get(key),
+      put: async (key, value) => values.set(key, structuredClone(value)),
+    }),
+  };
+  const limiter = new VexoraApiRateLimiter({ storage });
+  const send = () => limiter.fetch(new Request("https://limiter/check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ limit: 2, windowMs: 60_000 }),
+  }));
+
+  assert.equal((await (await send()).json()).allowed, true);
+  assert.equal((await (await send()).json()).allowed, true);
+  const blocked = await send();
+  const result = await blocked.json();
+  assert.equal(result.allowed, false);
+  assert.ok(result.retryAfter >= 1);
+});

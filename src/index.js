@@ -387,7 +387,7 @@ client.on(Events.InteractionCreate, async interaction => {
         if (name === "job") {
           const dispatchMember = await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);
           const dispatchEnv = await getGuildEnv(interaction.guildId);
-          if (isDispatcher(dispatchMember, dispatchEnv)) await callDutyRpc("vexora_sync_dispatcher_job", baseArgs);
+          if (isDispatcher(dispatchMember, dispatchEnv)) { try { await callDutyRpc("vexora_sync_dispatcher_job", baseArgs); } catch (error) { if (String(error?.message || "").includes("Bitte beende zuerst")) return finish("Du bist noch in einem anderen Beruf eingestempelt. Bitte nutze zuerst /ausstempeln und versuche es danach erneut."); throw error; } }
         }
         const profile = await callDutyRpc("vexora_get_job_profile", baseArgs);
         if (!profile.has_job) {
@@ -409,7 +409,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (name === "einstempeln") {
         const dispatchMember = await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);
         const dispatchEnv = await getGuildEnv(interaction.guildId);
-        if (isDispatcher(dispatchMember, dispatchEnv)) await callDutyRpc("vexora_sync_dispatcher_job", baseArgs);
+        if (isDispatcher(dispatchMember, dispatchEnv)) { try { await callDutyRpc("vexora_sync_dispatcher_job", baseArgs); } catch (error) { if (String(error?.message || "").includes("Bitte beende zuerst")) return finish("Du bist noch in einem anderen Beruf eingestempelt. Bitte nutze zuerst /ausstempeln und versuche es danach erneut."); throw error; } }
         const result = await callDutyRpc("vexora_start_shift", baseArgs);
         const serviceText = result.job === "dispatcher" ? "Keine Dienstnummer erforderlich." : "Dienstnummer bitte wie gewohnt verwenden.";
         return finish("Du bist jetzt als " + (getJobDefinition(result.job)?.label || result.job) + " eingestempelt. Stundenlohn: " + result.hourly_rate + " €. " + serviceText + "\nDienstbeginn: <t:" + Math.floor(Date.parse(result.started_at) / 1000) + ":F>");

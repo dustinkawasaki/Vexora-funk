@@ -673,11 +673,13 @@ async function refreshPersonnelBoard(env,gid,settingsArg){
     const lines=profiles.map(p=>{
       const status=onDuty.has(p.user_id)?"🟢 **Im Dienst**":"⚪ **Außer Dienst**";
       const radio=p.job==="police"&&onDuty.has(p.user_id)&&policeStatuses[p.user_id]?" · Funkstatus: **"+policeStatuses[p.user_id]+" – "+(radioStatusLabels[policeStatuses[p.user_id]]||"Unbekannt")+"**":"";
-      const serviceText=p.job==="dispatcher"?"Keine Dienstnummer erforderlich":"Dienstnummer: `"+(p.service_number||"Nicht vergeben")+"`";\n      return "**"+(jobLabels[p.job]||p.job)+"** · "+globalXpRank(p.total_xp)+" · <@"+p.user_id+">\nPosition: **"+(careerLabels[p.career_path]||p.career_path||"Nicht festgelegt")+"** · "+(Number(p.total_xp)||0)+" XP\n"+serviceText+" · "+status+radio;
+      const serviceText=p.job==="dispatcher"?"Keine Dienstnummer erforderlich":"Dienstnummer: `"+(p.service_number||"Nicht vergeben")+"`";
+      return "**"+(jobLabels[p.job]||p.job)+"** · "+globalXpRank(p.total_xp)+" · <@"+p.user_id+">\nPosition: **"+(careerLabels[p.career_path]||p.career_path||"Nicht festgelegt")+"** · "+(Number(p.total_xp)||0)+" XP\n"+serviceText+" · "+status+radio;
     });
     for(const p of manualStaff){lines.push("**"+(jobLabels[p.job]||p.job)+"** · Manuell verwaltet · "+p.manual_name+"\nDienstnummer: `"+p.service_number+"` · "+(p.manual_on_duty?"🟢 **Im Dienst**":"⚪ **Außer Dienst**"));}
     for(const entry of Object.values(settings.dispatcherOnDuty||{})){if(entry)lines.push("**Leitstelle "+String(entry.name||"Mitglied").replace(/[\r\n]/g," ").slice(0,60)+"** · 🟢 **Im Dienst**");}
-    for(const [absenceUserId,absence] of Object.entries(settings.absences||{})){if(!validSnowflake(absenceUserId)||!absence)continue;const until=absence.until?Date.parse(absence.until):NaN;if(Number.isFinite(until)&&until<=Date.now())continue;lines.push("**Abwesend** · <@"+absenceUserId+">"+(Number.isFinite(until)?" · zurück <t:"+Math.floor(until/1000)+":R>":""));}\n    const description=lines.length?lines.slice(0,35).join("\n\n"):"Aktuell sind keine aktiven Mitarbeiter eingetragen.";
+    for(const [absenceUserId,absence] of Object.entries(settings.absences||{})){if(!validSnowflake(absenceUserId)||!absence)continue;const until=absence.until?Date.parse(absence.until):NaN;if(Number.isFinite(until)&&until<=Date.now())continue;lines.push("**Abwesend** · <@"+absenceUserId+">"+(Number.isFinite(until)?" · zurück <t:"+Math.floor(until/1000)+":R>":""));}
+    const description=lines.length?lines.slice(0,35).join("\n\n"):"Aktuell sind keine aktiven Mitarbeiter eingetragen.";
     const overflow=lines.length>35?"\n\n… und "+(lines.length-35)+" weitere Mitarbeiter.":"";
     const embed={title:"VEXORA · Leitstellenübersicht",description:description+overflow,color:3447003,footer:{text:"Automatisch aktualisiert bei Personal- und Dienständerungen"},timestamp:new Date().toISOString()};
     if(validSnowflake(settings.personnelMessageId)){

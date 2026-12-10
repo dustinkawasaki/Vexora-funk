@@ -1297,13 +1297,13 @@ async function saveDeployRelease(env,release){
  const inserted=await saved.json();return Array.isArray(inserted)&&inserted.length>0;
 }
 function publicUpdateText(value){
- const blocked=/(cloudflare|worker|supabase|github|api[-_ ]?key|token|secret|passwort|password|webhook|endpoint|env(?:ironment)?[-_ ]?variable|service[-_ ]?role|database|datenbank|migration|deployment|deploy|internal|intern|private|vertraulich|credential|bearer|authorization|signature|ed25519|oauth|cookie|session|stack trace|exception|src\\/|\\.js\\b|\\.sql\\b|https?:\\/\\/|discord\\.com\\/api|[A-Fa-f0-9]{32,}|[A-Za-z0-9_=-]{36,})/i;
- const lines=String(value||"").replace(/```[\\s\\S]*?```/g," ").split(/\\r?\\n/);
+ const blocked=/(cloudflare|worker|supabase|github|api[-_ ]?key|token|secret|passwort|password|webhook|endpoint|env(?:ironment)?[-_ ]?variable|service[-_ ]?role|database|datenbank|migration|deployment|deploy|internal|intern|private|vertraulich|credential|bearer|authorization|signature|ed25519|oauth|cookie|session|stack trace|exception|src\/|\.js\b|\.sql\b|https?:\/\/|discord\.com\/api|[A-Fa-f0-9]{32,}|[A-Za-z0-9_=-]{36,})/i;
+ const lines=String(value||"").replace(/```[\s\S]*?```/g," ").split(/\r?\n/);
  const safe=[];
  for(const raw of lines){
   let line=raw.trim();
-  if(!/^([-*•]|\\d+[.)])\\s+/.test(line))continue;
-  line=line.replace(/^([-*•]|\\d+[.)])\\s+/,"").replace(/[*_`~>#]/g,"").replace(/\\[[^\\]]*\\]\\([^)]*\\)/g,"").replace(/<[^>]*>/g,"").trim();
+  if(!/^([-*•]|\d+[.)])\s+/.test(line))continue;
+  line=line.replace(/^([-*•]|\d+[.)])\s+/,"").replace(/[*_`~>#]/g,"").replace(/\[[^\]]*\]\([^)]*\)/g,"").replace(/<[^>]*>/g,"").trim();
   if(!line||blocked.test(line))continue;
   if(line.length>220)line=line.slice(0,217)+"...";
   if(!safe.includes(line))safe.push(line);
@@ -1317,7 +1317,7 @@ async function updateDeployNotification(env,release){
  const rawTitle=String(release.title||"");
  const title=/(cloudflare|worker|supabase|github|api|token|secret|passwort|password|webhook|endpoint|intern|vertraulich|database|migration|deploy|https?:)/i.test(rawTitle)?"VEXORA Bot – Verbesserungen":rawTitle.replace(/[*_`~]/g,"").slice(0,100);
  const notes=publicUpdateText(release.details||"");
- const safeSummary=notes.length?notes.map(line=>"• "+line).join("\\n"):"Dieses Update enthält Verbesserungen und Fehlerbehebungen für die Nutzung von VEXORA Bot.";
+ const safeSummary=notes.length?notes.map(line=>"• "+line).join("\n"):"Dieses Update enthält Verbesserungen und Fehlerbehebungen für die Nutzung von VEXORA Bot.";
  const dashboardUrl=DASH_URL+"#infocenter";
  const baseHeaders={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  const settingsUrl=new URL("/rest/v1/vexora_guild_settings",env.SUPABASE_URL);settingsUrl.searchParams.set("select","guild_id,settings");
@@ -1331,7 +1331,7 @@ async function updateDeployNotification(env,release){
    let channelId=null;
    const channels=await discordApi(env,"/guilds/"+row.guild_id+"/channels");
    const textChannels=channels.filter(channel=>[0,5].includes(channel.type));
-   const normalized=name=>String(name||"").toLocaleLowerCase("de-DE").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"");
+   const normalized=name=>String(name||"").toLocaleLowerCase("de-DE").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"");
    const general=textChannels.find(channel=>normalized(channel.name)==="allgemein");
    const announcement=textChannels.find(channel=>["ankundigungen","announcements","news"].includes(normalized(channel.name)));
    const configured=String(row.settings?.updateAnnouncementChannel||row.settings?.aiAnnouncementChannelId||"");
@@ -1339,7 +1339,7 @@ async function updateDeployNotification(env,release){
    if(!channelId)throw Error("Kein Kanal #allgemein oder Ankündigungskanal gefunden");
    const channel=await discordApi(env,"/channels/"+channelId);
    if(channel.guild_id!==row.guild_id||![0,5].includes(channel.type))throw Error("Update-Kanal ist ungültig");
-   const message="📢 **VEXORA BOT – UPDATE**\\n**"+title+"**\\nVersion: "+version+"\\n\\n"+safeSummary+"\\n\\n[Weitere Informationen im VEXORA-Infocenter]("+dashboardUrl+")";
+   const message="📢 **VEXORA BOT – UPDATE**\n**"+title+"**\nVersion: "+version+"\n\n"+safeSummary+"\n\n[Weitere Informationen im VEXORA-Infocenter]("+dashboardUrl+")";
    await discordApi(env,"/channels/"+channelId+"/messages","POST",{content:message.slice(0,1900),allowed_mentions:{parse:[]}});
    channelSent++;
   }catch(e){channelFailed++;console.log(JSON.stringify({event:"deploy_release_channel_failed",guild_id:row.guild_id,message:String(e?.message||e).slice(0,150)}))}
@@ -1357,7 +1357,7 @@ async function updateDeployNotification(env,release){
  if(!teamResponse.ok)throw Error("VEXORA-Bot-Team konnte nicht für Update-DMs geladen werden: "+teamResponse.status);
  for(const member of await teamResponse.json()){if(validSnowflake(member.user_id)&&!recipientIds.has(member.user_id)){recipientIds.add(member.user_id);automaticStaffRecipients++;}}
  let dmSent=0,dmFailed=0;
- const dmContent=("📢 **VEXORA BOT – UPDATE**\\n**"+title+"**\\nVersion: "+version+"\\n\\n"+safeSummary+"\\n\\nWeitere Informationen: "+dashboardUrl).slice(0,1900);
+ const dmContent=("📢 **VEXORA BOT – UPDATE**\n**"+title+"**\nVersion: "+version+"\n\n"+safeSummary+"\n\nWeitere Informationen: "+dashboardUrl).slice(0,1900);
  for(const userId of recipientIds){
   try{await dmUser(env,userId,dmContent,[]);dmSent++}
   catch(e){dmFailed++;console.log(JSON.stringify({event:"deploy_release_dm_failed",user_id:userId,message:String(e?.message||e).slice(0,140)}))}

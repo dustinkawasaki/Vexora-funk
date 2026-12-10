@@ -1297,7 +1297,7 @@ async function saveDeployRelease(env,release){
  const inserted=await saved.json();return Array.isArray(inserted)&&inserted.length>0;
 }
 function publicUpdateText(value){
- const blocked=/(cloudflare|worker|supabase|github|api[-_ ]?key|token|secret|passwort|password|webhook|endpoint|env(?:ironment)?[-_ ]?variable|service[-_ ]?role|database|datenbank|migration|deployment|deploy|internal|intern|private|vertraulich|credential|bearer|authorization|signature|ed25519|oauth|cookie|session|stack trace|exception|src\/|\.js\b|\.sql\b|https?:\/\/|discord\.com\/api|[A-Fa-f0-9]{32,}|[A-Za-z0-9_=-]{36,})/i;
+ const blocked=/(cloudflare|worker|supabase|github|wrangler|\bapi\b|api[-_ ]?key|token|secret|passwort|password|webhook|endpoint|env(?:ironment)?[-_ ]?variable|service[-_ ]?role|database|datenbank|migration|deployment|deploy|internal|intern|private|vertraulich|credential|bearer|authorization|signature|ed25519|oauth|cookie|session|stack trace|exception|src\/|\.github\/|\.env\b|\.toml\b|\.json\b|\.ya?ml\b|\.js\b|\.ts\b|\.sql\b|https?:\/\/|discord\.com\/api|\b(?:guild|user|channel|application)_?id\b|\b\d{17,20}\b|[A-Fa-f0-9]{32,}|[A-Za-z0-9_=-]{36,}|\b[A-Z][A-Z0-9_]{2,}\s*=)/i;
  const lines=String(value||"").replace(/```[\s\S]*?```/g," ").split(/\r?\n/);
  const safe=[];
  for(const raw of lines){
@@ -1315,7 +1315,7 @@ async function updateDeployNotification(env,release){
  if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY||!env.DISCORD_BOT_TOKEN)throw Error("VEXORA-Dienste sind nicht vollständig konfiguriert");
  const version=String(release.version||"").slice(0,40);
  const rawTitle=String(release.title||"");
- const title=/(cloudflare|worker|supabase|github|api|token|secret|passwort|password|webhook|endpoint|intern|vertraulich|database|migration|deploy|https?:)/i.test(rawTitle)?"VEXORA Bot – Verbesserungen":rawTitle.replace(/[*_`~]/g,"").slice(0,100);
+ const title=/(cloudflare|worker|supabase|github|wrangler|api|token|secret|passwort|password|webhook|endpoint|intern|vertraulich|database|migration|deploy|https?:|\.env|\.toml|\.json|\.js|\.ts|[A-Fa-f0-9]{32,}|[A-Za-z0-9_=-]{36,}|\d{17,20})/i.test(rawTitle)?"VEXORA Bot – Verbesserungen":rawTitle.replace(/[*_`~]/g,"").slice(0,100);
  const notes=publicUpdateText(release.details||"");
  const safeSummary=notes.length?notes.map(line=>"• "+line).join("\n"):"Dieses Update enthält Verbesserungen und Fehlerbehebungen für die Nutzung von VEXORA Bot.";
  const dashboardUrl=DASH_URL+"#infocenter";

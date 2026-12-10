@@ -347,6 +347,36 @@ client.on(Events.InteractionCreate, async interaction => {
       });
     }
 
+    if (name === "abwesend") {
+      if (!interaction.guildId) return reply(interaction, "Diesen Befehl kannst du nur auf einem Discord-Server verwenden.");
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const sub = interaction.options.getSubcommand(true);
+      const settings = await getGuildSettings(interaction.guildId);
+      const absences = { ...(settings.absences || {}) };
+      if (sub === "melden") {
+        const reason = String(interaction.options.getString("grund") || "Keine Angabe").trim().slice(0, 120);
+        const untilInput = String(interaction.options.getString("bis") || "").trim();
+        let until = null;
+        if (untilInput) {
+          const timestamp = Date.parse(untilInput);
+          if (!Number.isFinite(timestamp) || timestamp <= Date.now() || timestamp > Date.now() + 366 * 24 * 60 * 60 * 1000) {
+            return interaction.editReply({ content: "Bitte gib eine gültige zukünftige Rückkehrzeit im ISO-Format an, höchstens ein Jahr im Voraus." });
+          }
+          until = new Date(timestamp).toISOString();
+        }
+        absences[interaction.user.id] = { reason, until, createdAt: new Date().toISOString() };
+        await saveGuildSettings(interaction.guildId, { ...settings, absences }, interaction.user.id);
+        return interaction.editReply({ content: "✅ Deine Abwesenheit wurde eingetragen." + (until ? "\nVoraussichtliche Rückkehr: <t:" + Math.floor(Date.parse(until) / 1000) + ":F>" : "") + "\nMit /abwesend zurueck meldest du dich wieder zurück." });
+      }
+      if (sub === "zurueck") {
+        if (!absences[interaction.user.id]) return interaction.editReply({ content: "Für dich ist aktuell keine Abwesenheit eingetragen." });
+        delete absences[interaction.user.id];
+        await saveGuildSettings(interaction.guildId, { ...settings, absences }, interaction.user.id);
+        return interaction.editReply({ content: "✅ Deine Abwesenheit wurde beendet. Willkommen zurück!" });
+      }
+      return interaction.editReply({ content: "Bitte nutze /abwesend melden oder /abwesend zurueck." });
+    }
+
     if (["job", "einstempeln", "ausstempeln", "balance"].includes(name)) {
       if (!interaction.guildId) return reply(interaction, "Das Wirtschaftssystem funktioniert nur innerhalb eines Discord-Servers.");
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -354,27 +384,38 @@ client.on(Events.InteractionCreate, async interaction => {
       const finish = content => interaction.editReply({ content });
 
       if (name === "job" || name === "balance") {
+        if (name === "job") {
+          const dispatchMember = await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);
+          const dispatchEnv = await getGuildEnv(interaction.guildId);
+          if (isDispatcher(dispatchMember, dispatchEnv)) await callDutyRpc("vexora_sync_dispatcher_job", baseArgs);
+        }
         const profile = await callDutyRpc("vexora_get_job_profile", baseArgs);
         if (!profile.has_job) {
           return finish(name === "job"
-            ? "Du hast noch keinen Beruf. Die Leitstelle muss dich zuerst mit **/einstellen** einstellen."
+            ? "Du hast noch keinen Beruf. Die Leitstelle muss dich zuerst mit /einstellen einstellen."
             : "Du hast noch keinen Beruf und deshalb noch kein VEXORA-Konto.");
         }
         if (name === "balance") {
-          return finish(`Dein Kontostand auf **diesem Server** beträgt **${profile.balance} €**.`);
+          return finish("Dein Kontostand auf diesem Server beträgt " + profile.balance + " €.");
         }
         const dutyText = profile.on_duty
-          ? `Im Dienst seit <t:${Math.floor(Date.parse(profile.started_at) / 1000)}:R>`
+          ? "Im Dienst seit " + (profile.started_at ? "<t:" + Math.floor(Date.parse(profile.started_at) / 1000) + ":R>" : "aktuell")
           : "Aktuell nicht im Dienst";
+        const serviceText = profile.job === "dispatcher" ? "Keine Dienstnummer erforderlich" : "Dienstnummer: " + (profile.service_number || "Nicht hinterlegt");
+        const xpText = "Beruflicher Rang: " + (profile.rank_name || "Anwärter") + " (Level " + (profile.career_level || 1) + ") · " + (profile.career_xp || 0) + " XP";
         const activeText = profile.is_active ? "Beruf aktiv" : "Beruf inaktiv – bitte an die Leitstelle wenden";
-        return finish(`**${getJobDefinition(profile.job)?.label || profile.job}** · Rang: ${profile.rank_name}\nStundenlohn: **${profile.hourly_rate} €**\nKontostand: **${profile.balance} €**\n${activeText}\n${dutyText}`);
+        return finish("Beruf: " + (getJobDefinition(profile.job)?.label || profile.job) + "\n" + serviceText + "\n" + xpText + "\nStundenlohn: " + profile.hourly_rate + " €\nKontostand: " + profile.balance + " €\n" + activeText + "\n" + dutyText);
       }
       if (name === "einstempeln") {
+        const dispatchMember = await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);
+        const dispatchEnv = await getGuildEnv(interaction.guildId);
+        if (isDispatcher(dispatchMember, dispatchEnv)) await callDutyRpc("vexora_sync_dispatcher_job", baseArgs);
         const result = await callDutyRpc("vexora_start_shift", baseArgs);
-        return finish(`Du bist jetzt als **${getJobDefinition(result.job)?.label || result.job}** eingestempelt. Dein Stundenlohn beträgt **${result.hourly_rate} €**.\nDienstbeginn: <t:${Math.floor(Date.parse(result.started_at) / 1000)}:F>`);
+        const serviceText = result.job === "dispatcher" ? "Keine Dienstnummer erforderlich." : "Dienstnummer bitte wie gewohnt verwenden.";
+        return finish("Du bist jetzt als " + (getJobDefinition(result.job)?.label || result.job) + " eingestempelt. Stundenlohn: " + result.hourly_rate + " €. " + serviceText + "\nDienstbeginn: <t:" + Math.floor(Date.parse(result.started_at) / 1000) + ":F>");
       }
       const result = await callDutyRpc("vexora_end_shift", baseArgs);
-      return finish(`Dienst beendet: **${getJobDefinition(result.job)?.label || result.job}**\nDienstzeit: **${formatDuration(result.duration_minutes)}**\nVerdient: **+${result.earned} €**\nNeuer Kontostand: **${result.balance} €**`);
+      return finish("Dienst beendet: " + (getJobDefinition(result.job)?.label || result.job) + "\nDienstzeit: " + formatDuration(result.duration_minutes) + "\nVerdient: +" + result.earned + " €\nErhaltene XP: +" + (result.xp_added || 0) + " (insgesamt " + (result.career_xp || 0) + ")\nNeuer Rang: " + (result.rank_name || result.career_level || 1) + "\nNeuer Kontostand: " + result.balance + " €");
     }
 
     const member = await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);

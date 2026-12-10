@@ -11,7 +11,12 @@ const factionChoices = [
 const commands = [
   new SlashCommandBuilder().setName("vexora").setDescription("VEXORA-Funktionen.").addSubcommand(sub => sub.setName("support").setDescription("Erstellt eine private Supportanfrage mit Formular.")),
   new SlashCommandBuilder().setName("vexora-status").setDescription("Zeigt den Status von VEXORA Bot."),
-  new SlashCommandBuilder().setName("job").setDescription("Zeigt deinen von der Leitstelle zugewiesenen Beruf und Dienststatus."),
+  new SlashCommandBuilder().setName("job").setDescription("Zeigt deine Personalakte.").addSubcommand(sub => sub.setName("me").setDescription("Zeigt deine eigene Personalakte.")),
+  new SlashCommandBuilder().setName("abwesend").setDescription("Meldet dich als abwesend oder zurück.")
+    .addSubcommand(sub => sub.setName("melden").setDescription("Trägt deine Abwesenheit ein.")
+      .addStringOption(o => o.setName("grund").setDescription("Optionaler Grund").setMaxLength(120))
+      .addStringOption(o => o.setName("bis").setDescription("Rückkehrzeit als ISO-Datum, z. B. 2026-12-15T18:00:00+01:00").setMaxLength(40)))
+    .addSubcommand(sub => sub.setName("zurueck").setDescription("Meldet dich wieder zurück.")),
   new SlashCommandBuilder().setName("einstempeln").setDescription("Beginnt deine Roleplay-Dienstzeit."),
   new SlashCommandBuilder().setName("ausstempeln").setDescription("Beendet deine Dienstzeit und zahlt deinen Lohn aus."),
   new SlashCommandBuilder().setName("balance").setDescription("Zeigt deinen VEXORA-Kontostand in Euro."),

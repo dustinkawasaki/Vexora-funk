@@ -903,7 +903,8 @@ if(name==="job"){
   if(!validSnowflake(target))return reply("Bitte wähle ein gültiges Mitglied.");
  }
  if(settings.dispatcherRole&&await hasGuildRole(env,i.guild_id,target,settings.dispatcherRole,targetMember)){
-  await economyRpc(env,"vexora_sync_dispatcher_job",{p_guild_id:i.guild_id,p_user_id:target});
+  try{await economyRpc(env,"vexora_sync_dispatcher_job",{p_guild_id:i.guild_id,p_user_id:target})}
+  catch(e){if(String(e?.message||e).includes("Bitte beende zuerst"))return reply("Du bist noch in einem anderen Beruf eingestempelt. Bitte nutze zuerst /ausstempeln und danach erneut /job me.");throw e;}
  }
  const p=await economyRpc(env,"vexora_get_job_profile",{p_guild_id:i.guild_id,p_user_id:target});
  if(!p?.has_job||!p.is_active)return reply(sub==="view"?"Dieses Mitglied hat keinen aktiven Beruf.":"Du hast noch keinen aktiven Beruf. Die Leitstelle muss dich zuerst einstellen.");
@@ -921,7 +922,7 @@ if(name==="job"){
  let p=await economyRpc(env,"vexora_get_job_profile",base);
  const isDispatcherMember=Boolean(settings.dispatcherRole&&await hasGuildRole(env,i.guild_id,uid,settings.dispatcherRole,i.member));
  if(isDispatcherMember||p?.job==="dispatcher"){
-  if(isDispatcherMember)p=await economyRpc(env,"vexora_sync_dispatcher_job",base);
+  if(isDispatcherMember){try{p=await economyRpc(env,"vexora_sync_dispatcher_job",base)}catch(e){if(String(e?.message||e).includes("Bitte beende zuerst"))return reply("Du bist noch in einem anderen Beruf eingestempelt. Bitte nutze zuerst /ausstempeln und versuche danach erneut /einstempeln.");throw e;}}
   if(!p?.has_job||!p.is_active)return reply("Dein Leitstellen-Beruf ist nicht aktiv. Bitte wende dich an die Serverleitung.");
   const x=await economyRpc(env,"vexora_start_shift",base);
   await refreshPersonnelBoard(env,i.guild_id,settings);
@@ -939,7 +940,7 @@ if(name==="ausstempeln"){
  if(p?.job==="dispatcher"){
   const x=await economyRpc(env,"vexora_end_shift",base);
   await refreshPersonnelBoard(env,i.guild_id,settings);
-  return replyPublic("🔴 **DIENSTENDE BESTÄTIGT**\nBeruf: **Leitstelle**\nDienstzeit: "+x.duration_minutes+" Minuten\nVerdient: +"+eur(x.earned)+"\nErhaltene XP: +"+(x.xp_added||0)+" (insgesamt "+(x.career_xp||0)+")\nNeuer Rang: "+(careerLabels.dispatcher||"Leitstelle")+" – "+(x.career_level||1)+"/6\nStundenlohn ab dem nächsten Dienst: "+eur(x.new_hourly_rate||x.hourly_rate)+"\nNeuer Kontostand: "+eur(x.balance));
+  return replyPublic("🔴 **DIENSTENDE BESTÄTIGT**\nBeruf: **Leitstelle**\nDienstzeit: "+x.duration_minutes+" Minuten\nVerdient: +"+eur(x.earned)+"\nErhaltene XP: +"+(x.xp_added||0)+" (insgesamt "+(x.career_xp||0)+")\nNeuer Rang: "+careerRank("dispatcher",x.career_level||1)+" (Level "+(x.career_level||1)+")\nStundenlohn ab dem nächsten Dienst: "+eur(x.new_hourly_rate||x.hourly_rate)+"\nNeuer Kontostand: "+eur(x.balance));
  }
  if(!p?.has_job||!p.is_active||!p.service_number)return reply("Zugriff verweigert: Du brauchst einen aktiven Beruf mit gültiger Dienstnummer.");
  const x=await economyRpc(env,"vexora_end_shift",base);

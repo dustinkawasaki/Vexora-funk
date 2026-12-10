@@ -148,7 +148,7 @@ set search_path = ''
 as $$
   select case
     when p_path = 'dispatcher' then
-      24 + greatest(0,least(5,coalesce(p_level,1)-1))*2
+      15 + greatest(0,least(5,coalesce(p_level,1)-1))*2
     else public.vexora_career_rate_legacy(p_path,p_level)
   end
 $$;

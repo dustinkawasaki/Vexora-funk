@@ -1,4 +1,5 @@
 const JOBS = {
+  dispatcher: { label: "Leitstelle", hourlyRate: 24 },
   police: { label: "Polizei", hourlyRate: 15 },
   fire: { label: "Feuerwehr", hourlyRate: 15 },
   ems: { label: "Rettungsdienst", hourlyRate: 15 },

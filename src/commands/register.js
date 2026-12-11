@@ -4,6 +4,7 @@ import { mergeCommandDefinitions } from "./merge.js";
 
 const factionChoices = [
   { name: "Polizei", value: "police" },
+  { name: "Leitstelle", value: "dispatcher" },
   { name: "Rettungsdienst", value: "ems" },
   { name: "Feuerwehr", value: "fire" },
   { name: "LKW-Fahrer", value: "trucker" },

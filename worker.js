@@ -249,7 +249,45 @@ async function handleManualAiCommand(i,env,uid,question){
  return null;
 }
 
-async function processAiQuestion(i,env,ctx,uid,question,me){question=String(question||"").trim();if(!uid||!question)return reply("Bitte gib eine Frage ein.");if(me?.global_banned)return reply("Du bist global für VEXORA Bot gesperrt.");const manual=await handleManualAiCommand(i,env,uid,question);if(manual)return manual;const developer=dev(uid,env),canProgram=developer||botRoleAtLeast(me,"moderator");if(isProgrammingRequest(question)&&!canProgram)return reply("🔒 Programmieren mit der VEXORA-KI ist dem globalen Bot-Rang **Moderator** oder **Admin** und dem Developer vorbehalten.");const chosenName=extractPreferredName(question);if(chosenName)me=await db(env,uid,{preferred_name:chosenName});const preferredName=me?.preferred_name||null;if(!env.AI||typeof env.AI.run!=="function")return reply("Die VEXORA-KI ist derzeit nicht verfügbar.\n\n-# VEXORA Bot Limits: nicht verfügbar");let used=null,limit=25;if(!developer){const usage=await economyRpc(env,"vexora_consume_ai_question",{p_user_id:uid,p_usage_date:aiUsageDate()});const quota=Array.isArray(usage)?usage[0]:usage;used=Number(quota?.used)||25;limit=Number(quota?.daily_limit)||25;if(!quota?.allowed)return reply(staticAiFallback(question,used,limit));}if(!ctx||typeof ctx.waitUntil!=="function")return reply("Die KI-Anfrage konnte gerade nicht gestartet werden."+aiLimitFooter(used,limit,developer));ctx.waitUntil(sendAiAnswer(i,env,question,used,limit,developer,preferredName));return{type:5}}
+
+async function handleAiDirectDm(i,env,uid,question){
+ const q=String(question||"").trim();
+ const match=q.match(/(?:schick(?:e|t)?|send(?:e)?|dm)\\s+(?:bitte\\s+)?(.+?)\\s+(?:bitte\\s+)?(?:diese|folgende)\\s+nachricht\\s*[:：-]\\s*([\\s\\S]+)/i);
+ if(!match)return null;
+ if(!i.guild_id)return reply("Eine persönliche DM kann über /ai Frage nur innerhalb eines VEXORA-Servers vorbereitet werden.");
+ if(!dev(uid,env))return reply("🔒 Das Versenden persönlicher VEXORA-DMs ist dem festgelegten Bot-Developer vorbehalten.");
+ const targetText=match[1].trim().replace(/^<@!?|>$/g,"").trim();
+ const content=match[2].trim();
+ if(!content||content.length>1800)return reply("Die Nachricht muss zwischen 1 und 1.800 Zeichen lang sein.");
+ let targetId=null,targetName=targetText;
+ if(validSnowflake(targetText))targetId=targetText;
+ else{
+  let members=[];
+  try{members=await discordApi(env,"/guilds/"+i.guild_id+"/members/search?query="+encodeURIComponent(targetText)+"&limit=10")}catch(e){return reply("Ich konnte die Mitglieder dieses Servers gerade nicht durchsuchen. Bitte nutze die eindeutige Discord-ID oder Erwähnung der Person. Es wurde nichts versendet.");}
+  const norm=v=>String(v||"").trim().toLocaleLowerCase("de-DE");
+  const exact=members.filter(m=>[m.nick,m.user?.global_name,m.user?.username].some(v=>norm(v)===norm(targetText)));
+  if(exact.length!==1){
+   if(exact.length>1)return reply("Ich habe mehrere Personen mit genau diesem Namen gefunden. Bitte gib die eindeutige Discord-ID an. Es wurde nichts versendet.");
+   return reply("Ich finde **"+targetText.slice(0,80)+"** nicht eindeutig auf diesem Server. Bitte nutze die Discord-ID oder Erwähnung (z. B. <@123456789012345678>). Es wurde nichts versendet.");
+  }
+  targetId=exact[0].user.id;
+  targetName=exact[0].nick||exact[0].user.global_name||exact[0].user.username||targetText;
+ }
+ if(targetId===uid)return reply("Du kannst dir diese Nachricht nicht über die VEXORA-DM-Funktion selbst senden.");
+ const member=await discordApi(env,"/guilds/"+i.guild_id+"/members/"+targetId).catch(()=>null);
+ if(!member?.user?.id)return reply("Das ausgewählte Konto ist kein Mitglied dieses Servers. Es wurde nichts versendet.");
+ const settings=await guildSettings(env,i.guild_id);
+ const pending=settings.aiDirectDmPending&&typeof settings.aiDirectDmPending==="object"?settings.aiDirectDmPending:{};
+ for(const [key,value] of Object.entries(pending))if(!value?.createdAt||Date.now()-value.createdAt>600000)delete pending[key];
+ const id=crypto.randomUUID();
+ pending[id]={owner:uid,recipientId:targetId,recipientName:String(targetName).slice(0,100),content,createdAt:Date.now()};
+ const keys=Object.keys(pending);while(keys.length>5)delete pending[keys.shift()];
+ settings.aiDirectDmPending=pending;
+ await saveGuildSettings(env,i.guild_id,settings,uid);
+ return{type:4,data:{content:"**Vorschau – persönliche VEXORA-DM**\\nEmpfänger: <@"+targetId+">\\n\\n"+content+"\\n\\nNoch wurde nichts versendet. Möchtest du diese Nachricht wirklich senden?",flags:64,components:[{type:1,components:[{type:2,style:3,label:"DM senden",custom_id:"vexdm:confirm:"+id},{type:2,style:4,label:"Abbrechen",custom_id:"vexdm:cancel:"+id}]}],allowed_mentions:{parse:[]}}};
+}
+
+async function processAiQuestion(i,env,ctx,uid,question,me){question=String(question||"").trim();if(!uid||!question)return reply("Bitte gib eine Frage ein.");if(me?.global_banned)return reply("Du bist global für VEXORA Bot gesperrt.");const directDm=await handleAiDirectDm(i,env,uid,question);if(directDm)return directDm;const manual=await handleManualAiCommand(i,env,uid,question);if(manual)return manual;const developer=dev(uid,env),canProgram=developer||botRoleAtLeast(me,"moderator");if(isProgrammingRequest(question)&&!canProgram)return reply("🔒 Programmieren mit der VEXORA-KI ist dem globalen Bot-Rang **Moderator** oder **Admin** und dem Developer vorbehalten.");const chosenName=extractPreferredName(question);if(chosenName)me=await db(env,uid,{preferred_name:chosenName});const preferredName=me?.preferred_name||null;if(!env.AI||typeof env.AI.run!=="function")return reply("Die VEXORA-KI ist derzeit nicht verfügbar.\n\n-# VEXORA Bot Limits: nicht verfügbar");let used=null,limit=25;if(!developer){const usage=await economyRpc(env,"vexora_consume_ai_question",{p_user_id:uid,p_usage_date:aiUsageDate()});const quota=Array.isArray(usage)?usage[0]:usage;used=Number(quota?.used)||25;limit=Number(quota?.daily_limit)||25;if(!quota?.allowed)return reply(staticAiFallback(question,used,limit));}if(!ctx||typeof ctx.waitUntil!=="function")return reply("Die KI-Anfrage konnte gerade nicht gestartet werden."+aiLimitFooter(used,limit,developer));ctx.waitUntil(sendAiAnswer(i,env,question,used,limit,developer,preferredName));return{type:5}}
 function aiUsageDate(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
 function diagnosticError(e,env){let message=String(e?.message||e||"Unbekannter Fehler");for(const key of ["DISCORD_BOT_TOKEN","DISCORD_CLIENT_SECRET","SUPABASE_SERVICE_ROLE_KEY","DASHBOARD_SESSION_SECRET","SETUP_SECRET"]){if(env?.[key])message=message.split(env[key]).join("[GEHEIMNIS AUSGEBLENDET]")}return message.replace(/Bearer\s+\S+/gi,"Bearer [AUSGEBLENDET]").slice(0,900)}
 function aiLimitFooter(used,limit,developer=false){return developer?"\n\n-# VEXORA Bot Limits: Entwicklerzugang (unbegrenzt)":"\n\n-# VEXORA Bot Limits: "+Math.min(Number(used)||0,Number(limit)||25)+" von "+(Number(limit)||25)+" heute";}
@@ -882,6 +920,16 @@ catch(e){console.log(JSON.stringify({event:"bank_open_failed",message:e.message}
   if(channel?.guild_id!==i.guild_id||channel?.type!==0)return{type:7,data:{content:"Der Kanal gehört nicht zu diesem Server.",components:[]}};
   return{type:9,data:{custom_id:"vexora_ai_server:"+i.guild_id+":"+channelId+":"+uid,title:"VEXORA · Server-Ankündigung",components:[{type:1,components:[{type:4,custom_id:"prompt",label:"Was soll angekündigt werden?",style:2,min_length:5,max_length:1500,required:true,placeholder:"Beschreibe die gewünschte Ankündigung …"}]}]}};
  }
+if(parts[0]==="vexdm"){
+ if(!uid||!dev(uid,env)||!i.guild_id||parts.length!==3)return{type:7,data:{content:"⛔ Diese DM-Bestätigung ist ungültig oder nicht für dich freigegeben.",components:[],allowed_mentions:{parse:[]}}};
+ const settings=await guildSettings(env,i.guild_id),pending=settings.aiDirectDmPending||{},item=pending[parts[2]];
+ if(!item||item.owner!==uid||Date.now()-Number(item.createdAt)>600000)return{type:7,data:{content:"Diese DM-Vorschau ist abgelaufen oder gehört nicht zu dir. Bitte starte die Anfrage erneut.",components:[],allowed_mentions:{parse:[]}}};
+ delete pending[parts[2]];settings.aiDirectDmPending=pending;await saveGuildSettings(env,i.guild_id,settings,uid);
+ if(parts[1]==="cancel")return{type:7,data:{content:"Die persönliche DM wurde abgebrochen. Es wurde nichts versendet.",components:[],allowed_mentions:{parse:[]}}};
+ if(parts[1]!=="confirm")return{type:7,data:{content:"Unbekannte Aktion.",components:[]}};
+ try{await dmUser(env,item.recipientId,item.content,[]);return{type:7,data:{content:"✅ Die DM wurde an <@"+item.recipientId+"> gesendet.",components:[],allowed_mentions:{parse:[]}}}}
+ catch(e){return{type:7,data:{content:"⚠️ Discord konnte die DM nicht zustellen. Möglicherweise sind Direktnachrichten geschlossen oder der Empfänger blockiert DMs. Fehler: "+String(e?.message||e).slice(0,180),components:[],allowed_mentions:{parse:[]}}}}
+}
 if(parts[0]==="vexlocalai"){if(!uid||parts.length!==3)return{type:7,data:{content:"Diese Ankündigungsbestätigung ist ungültig.",components:[]}};return await publishServerAnnouncement(i,env,uid,i.guild_id,parts[2],parts[1]);}if(parts[0]==="vexai"){if(!uid||!dev(uid,env))return{type:7,data:{content:"⛔ Nur der VEXORA-Bot-Inhaber darf diese Aktion ausführen.",components:[]}};if(!i.guild_id||parts.length!==3)return{type:7,data:{content:"Diese Bestätigung ist ungültig.",components:[]}};const settings=await guildSettings(env,i.guild_id),pending=settings.aiBroadcastPending||{},item=pending[parts[2]];if(!item||item.owner!==uid||Date.now()-Number(item.createdAt)>600000)return{type:7,data:{content:"Diese Vorschau ist abgelaufen oder gehört nicht zu deinem Konto. Bitte starte /ai global erneut.",components:[]}};delete pending[parts[2]];settings.aiBroadcastPending=pending;await saveGuildSettings(env,i.guild_id,settings,uid);if(parts[1]==="cancel")return{type:7,data:{content:"Der globale Versand wurde abgebrochen. Es wurde nichts verschickt.",components:[]}};if(parts[1]!=="confirm")return{type:7,data:{content:"Unbekannte Aktion.",components:[]}};if(!ctx||typeof ctx.waitUntil!=="function")return{type:7,data:{content:"Der Versanddienst ist gerade nicht verfügbar.",components:[]}};ctx.waitUntil(sendAiBroadcast(i,env,uid,{...item,content:item.content}));return{type:7,data:{content:"✅ Bestätigung erhalten. VEXORA startet jetzt den Versand. Das Ergebnis folgt hier.",components:[]}}}if(parts[0]==="vexsec"){
  const action=parts[1],gid=parts[2];
  if(!validSnowflake(gid)||!(await isGuildOwner(env,gid,uid)))return{type:7,data:{content:"⛔ Nur der echte Serverbetreiber darf diese Sicherheitsaktion bestätigen.",components:[],allowed_mentions:{parse:[]}}};

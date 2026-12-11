@@ -202,7 +202,23 @@ attachActivityGuard(client);
 attachGlobalWarningAlerts(client);
 
 const factionEnv = { police: "POLICE_ROLE_ID", ems: "EMS_ROLE_ID", fire: "FIRE_ROLE_ID", trucker: "TRUCKER_ROLE_ID" };
-const factionNames = { police: "Polizei", ems: "Rettungsdienst", fire: "Feuerwehr", trucker: "LKW-Fahrer" };
+const factionNames = { police: "Polizei", dispatcher: "Leitstelle", ems: "Rettungsdienst", fire: "Feuerwehr", trucker: "LKW-Fahrer" };
+async function getEmploymentRole(guild, job, create = false) {
+  if (job === "dispatcher") {
+    const settings = await getGuildSettings(guild.id);
+    let role = settings.dispatcherJobRoleId ? await guild.roles.fetch(settings.dispatcherJobRoleId).catch(() => null) : null;
+    if (!role && create) {
+      const botMember = guild.members.me || await guild.members.fetchMe();
+      if (!botMember.permissions.has(PermissionsBitField.Flags.ManageRoles)) throw new Error("Dem Bot fehlt die Berechtigung Rollen verwalten.");
+      role = await guild.roles.create({ name: "Leitstelle", reason: "VEXORA: Berufsrolle Leitstelle automatisch anlegen" });
+      await saveGuildSettings(guild.id, { ...settings, dispatcherJobRoleId: role.id }, null);
+    }
+    return role;
+  }
+  const env = await getGuildEnv(guild.id);
+  const roleId = env[factionEnv[job]];
+  return roleId ? await guild.roles.fetch(roleId).catch(() => null) : null;
+}
 const logAction = async (guild, title, description) => {
   const env = await getGuildEnv(guild.id);
   if (env.VEXORA_LOGS_ENABLED !== "true") return;

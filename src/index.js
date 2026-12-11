@@ -235,7 +235,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({ content: "Dieses Berufsangebot gehört einer anderen Person.", flags: MessageFlags.Ephemeral });
         return;
       }
-      if (!["police", "fire", "ems", "trucker"].includes(job) || !Number.isFinite(Number(expiresAt))) {
+      if (!["police", "dispatcher", "fire", "ems", "trucker"].includes(job) || !Number.isFinite(Number(expiresAt))) {
         await interaction.reply({ content: "Dieses Berufsangebot ist ungültig.", flags: MessageFlags.Ephemeral });
         return;
       }
@@ -257,9 +257,7 @@ client.on(Events.InteractionCreate, async interaction => {
           await interaction.editReply({ content: "Du bist auf diesem Server nicht mehr auffindbar. Bitte wende dich an die Leitstelle.", components: [] });
           return;
         }
-        const env = await getGuildEnv(guildId);
-        const roleId = env[factionEnv[job]];
-        const role = roleId ? await guild.roles.fetch(roleId).catch(() => null) : null;
+        const role = await getEmploymentRole(guild, job, false);
         const botMember = guild.members.me || await guild.members.fetchMe();
         if (!role || role.managed || !botMember.permissions.has(PermissionsBitField.Flags.ManageRoles) || botMember.roles.highest.comparePositionTo(role) <= 0) {
           await interaction.editReply({ content: "Die Fraktionsrolle ist momentan nicht korrekt eingerichtet. Die Leitstelle wurde nicht verändert.", components: [] });
@@ -320,9 +318,7 @@ client.on(Events.InteractionCreate, async interaction => {
           await interaction.editReply({ content: "Du bist noch im Dienst. Bitte nutze zuerst **/ausstempeln** und bestätige danach deine Kündigung erneut.", components: [] });
           return;
         }
-        const env = await getGuildEnv(guildId);
-        const roleId = env[factionEnv[profile.job]];
-        const role = roleId ? await guild.roles.fetch(roleId).catch(() => null) : null;
+        const role = await getEmploymentRole(guild, profile.job, false);
         await callDutyRpc("vexora_deactivate_job", { p_guild_id: guildId, p_user_id: userId });
         if (role && member.roles.cache.has(role.id)) {
           await member.roles.remove(role, "VEXORA: Spieler hat selbst gekündigt.");
@@ -530,9 +526,8 @@ client.on(Events.InteractionCreate, async interaction => {
       }
       if (name === "einstellen" || name === "feuern") {
         const faction = interaction.options.getString("fraktion", true);
-        const roleId = process.env[factionEnv[faction]];
-        if (!roleId) return reply(interaction, `Die Rolle für ${factionNames[faction]} ist noch nicht konfiguriert.`);
-        const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
+        const role = await getEmploymentRole(interaction.guild, faction, name === "einstellen");
+        if (!role) return reply(interaction, `Die Rolle für ${factionNames[faction]} ist noch nicht konfiguriert.`);
         if (!role || role.managed || botMember.roles.highest.comparePositionTo(role) <= 0) return reply(interaction, "Die Fraktionsrolle fehlt oder liegt über der Bot-Rolle.");
         if (!botMember.permissions.has(PermissionsBitField.Flags.ManageRoles)) return reply(interaction, "Dem Bot fehlt die Berechtigung Rollen verwalten.");
         const hadRole = target.roles.cache.has(role.id);

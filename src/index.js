@@ -248,6 +248,8 @@ const reply = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral }
 
 client.on(Events.InteractionCreate, async interaction => {
   try {
+    // Route support slash commands, modals and ticket buttons before other handlers.
+    if (await handleSupportInteraction(interaction, client)) return;
     if (interaction.isButton() && interaction.customId.startsWith("vexnotify:")) {
       const enabled = interaction.customId === "vexnotify:yes";
       if (!["vexnotify:yes", "vexnotify:no"].includes(interaction.customId)) return;

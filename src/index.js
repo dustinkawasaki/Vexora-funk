@@ -14,6 +14,7 @@ import { attachGlobalWarningAlerts, createGlobalWarning, isGlobalBotModerator } 
 import { callDutyRpc, getJobDefinition, formatDuration } from "./economy/duty.js";
 import { handleSupportInteraction } from "./support.js";
 import { handleDispatchInteraction } from "./dispatch/board.js";
+import { handlePartnershipInteraction } from "./partnerships/index.js";
 
 const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID"];
 const missing = required.filter(key => !process.env[key]);
@@ -252,6 +253,7 @@ client.on(Events.InteractionCreate, async interaction => {
     // Route support slash commands, modals and ticket buttons before other handlers.
     if (await handleSupportInteraction(interaction, client)) return;
     if (await handleDispatchInteraction(interaction)) return;
+    if (await handlePartnershipInteraction(interaction)) return;
     if (interaction.isButton() && interaction.customId.startsWith("vexnotify:")) {
       const enabled = interaction.customId === "vexnotify:yes";
       if (!["vexnotify:yes", "vexnotify:no"].includes(interaction.customId)) return;

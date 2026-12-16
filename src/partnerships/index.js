@@ -82,8 +82,8 @@ async function afterContactAcceptance(interaction, row) {
 }
 
 export async function handlePartnershipInteraction(interaction) {
-  if (!interaction.guildId || !interaction.guild) return false;
   if (interaction.isChatInputCommand() && interaction.commandName === "partnerschaft") {
+    if (!interaction.guildId || !interaction.guild) return ephemeral(interaction, "Partnerschaften können nur auf einem Server verwaltet werden.");
     const sub = interaction.options.getSubcommand();
     if (sub === "anzeigen") {
       const rows = await db("GET", { initiator_guild_id: "eq." + interaction.guildId, status: "eq.active", select: "id,target_server_name,target_server_id,invite_url,channel_id,created_at", order: "created_at.desc", limit: "10" });
@@ -165,9 +165,11 @@ export async function handlePartnershipInteraction(interaction) {
     }
     if (action === "create_channel" || action === "activate") {
       if (interaction.user.id !== row.requester_user_id || interaction.guildId !== row.initiator_guild_id) return ephemeral(interaction, "Nur die anfragende Person auf dem ursprünglichen Server darf diese Aktion ausführen.");
-      const guild = interaction.guild;
-      const member = await guild.members.fetch(interaction.user.id).catch(() => null);
-      if (!member || !(await canCreate(interaction))) return ephemeral(interaction, "Dir fehlt die Berechtigung, die Partnerschaft auf diesem Server zu aktivieren.");
+      const guild = await interaction.client.guilds.fetch(row.initiator_guild_id).catch(() => null);
+      const member = await guild?.members.fetch(interaction.user.id).catch(() => null);
+      const env = guild ? await getGuildEnv(guild.id) : {};
+      const extraIds = (process.env.VEXORA_PARTNERSHIP_ROLE_IDS || "").split(",").map(x => x.trim()).filter(Boolean);
+      if (!guild || !member || !(isOwner(member, env) || isModerator(member, env) || member.roles.cache.some(role => extraIds.includes(role.id)))) return ephemeral(interaction, "Dir fehlt die Berechtigung, die Partnerschaft auf dem ursprünglichen Server zu aktivieren.");
       if (row.status !== "owner_approved") return ephemeral(interaction, "Die Kontakt- und Inhaberfreigabe fehlt noch.");
       let channelId = null;
       if (action === "create_channel") {

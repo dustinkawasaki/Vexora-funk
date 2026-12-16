@@ -34,6 +34,10 @@ export async function callDutyRpc(functionName, payload) {
 }
 
 export function getJobDefinition(job) {
+  if (["police_dispatcher", "fire_dispatcher", "ems_dispatcher"].includes(job)) {
+    const labels = { police_dispatcher: "Polizeileitstelle", fire_dispatcher: "Feuerwehrleitstelle", ems_dispatcher: "Rettungsdienstleitstelle" };
+    return { ...JOBS.dispatcher, label: labels[job] };
+  }
   return JOBS[job] || null;
 }
 

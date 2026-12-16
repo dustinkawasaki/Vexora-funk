@@ -18,8 +18,18 @@ const commands = [
       .addStringOption(o => o.setName("grund").setDescription("Optionaler Grund").setMaxLength(120))
       .addStringOption(o => o.setName("bis").setDescription("Rückkehrzeit als ISO-Datum, z. B. 2026-12-15T18:00:00+01:00").setMaxLength(40)))
     .addSubcommand(sub => sub.setName("zurueck").setDescription("Meldet dich wieder zurück.")),
-  new SlashCommandBuilder().setName("einstempeln").setDescription("Beginnt deine Roleplay-Dienstzeit."),
-  new SlashCommandBuilder().setName("ausstempeln").setDescription("Beendet deine Dienstzeit und zahlt deinen Lohn aus."),
+  new SlashCommandBuilder().setName("dienstantritt").setDescription("Leitet den Dienstantritt eines Mitarbeiters ein (Leitstelle).")
+    .addUserOption(o => o.setName("mitglied").setDescription("Mitglied, das den Dienst antritt").setRequired(true)),
+  new SlashCommandBuilder().setName("leitstelle-info").setDescription("Richtet die zentrale Leitstellen-Info ein.")
+    .addSubcommand(sub => sub.setName("kanal").setDescription("Legt den Kanal für die Dienstübersicht fest.")
+      .addChannelOption(o => o.setName("kanal").setDescription("Kanal für Leitstellen-Info").addChannelTypes(0).setRequired(true))),
+  new SlashCommandBuilder().setName("partnerschaft").setDescription("Verwaltet VEXORA-Serverpartnerschaften.")
+    .addSubcommand(sub => sub.setName("anzeigen").setDescription("Zeigt aktive Serverpartnerschaften."))
+    .addSubcommand(sub => sub.setName("neu").setDescription("Startet eine neue Partnerschaftsanfrage.")
+      .addStringOption(o => o.setName("servername").setDescription("Name des Partner-Servers").setRequired(true).setMaxLength(100))
+      .addStringOption(o => o.setName("server_id").setDescription("Discord-Server-ID des Partner-Servers").setRequired(true).setMinLength(17).setMaxLength(20))
+      .addStringOption(o => o.setName("kontakt_id").setDescription("Discord-ID des Ansprechpartners").setRequired(true).setMinLength(17).setMaxLength(20))
+      .addStringOption(o => o.setName("einladung").setDescription("Optionaler Einladungslink zum Partner-Server").setMaxLength(200)))
   new SlashCommandBuilder().setName("balance").setDescription("Zeigt deinen VEXORA-Kontostand in Euro."),
   new SlashCommandBuilder().setName("kuendigen").setDescription("Kündigt deinen aktuellen Beruf nach deiner Bestätigung."),
   new SlashCommandBuilder().setName("kick").setDescription("Entfernt ein Mitglied vom Server.")
@@ -71,7 +81,7 @@ export async function registerCommands({ token, clientId, guildIds }) {
     const route = Routes.applicationGuildCommands(clientId, guildId);
     const existing = await rest.get(route);
     const body = mergeCommandDefinitions(existing, additions, {
-      removeNames: settings.setupCommandEnabled === true ? ["kündigen"] : ["kündigen", "setup"],
+      removeNames: settings.setupCommandEnabled === true ? ["kündigen", "einstempeln", "ausstempeln"] : ["kündigen", "setup", "einstempeln", "ausstempeln"],
     });
     await rest.put(route, { body });
   }

@@ -13,6 +13,7 @@ import { attachActivityGuard } from "./moderation/activityGuard.js";
 import { attachGlobalWarningAlerts, createGlobalWarning, isGlobalBotModerator } from "./moderation/globalWarnings.js";
 import { callDutyRpc, getJobDefinition, formatDuration } from "./economy/duty.js";
 import { handleSupportInteraction } from "./support.js";
+import { handleDispatchInteraction } from "./dispatch/board.js";
 
 const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID"];
 const missing = required.filter(key => !process.env[key]);
@@ -250,6 +251,7 @@ client.on(Events.InteractionCreate, async interaction => {
   try {
     // Route support slash commands, modals and ticket buttons before other handlers.
     if (await handleSupportInteraction(interaction, client)) return;
+    if (await handleDispatchInteraction(interaction)) return;
     if (interaction.isButton() && interaction.customId.startsWith("vexnotify:")) {
       const enabled = interaction.customId === "vexnotify:yes";
       if (!["vexnotify:yes", "vexnotify:no"].includes(interaction.customId)) return;
@@ -348,7 +350,7 @@ client.on(Events.InteractionCreate, async interaction => {
           return;
         }
         if (profile.on_duty) {
-          await interaction.editReply({ content: "Du bist noch im Dienst. Bitte nutze zuerst **/ausstempeln** und bestätige danach deine Kündigung erneut.", components: [] });
+          await interaction.editReply({ content: "Du bist noch im Dienst. Bitte lass deinen Dienst zuerst durch die Leitstelle beenden und bestätige danach deine Kündigung erneut.", components: [] });
           return;
         }
         const role = await getEmploymentRole(guild, profile.job, false);
@@ -364,7 +366,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (interaction.isButton() && await handleModerationButton(interaction)) return;
     if (!interaction.isChatInputCommand()) return;
     const name = interaction.commandName;
-    if (name === "help") return reply(interaction, "🤖 **VEXORA Bot – Hilfe & Schnellstart**\n\n**KI und Ankündigungen**\n• `/ai` – nur ein KI-Slash-Befehl. Im Feld `aktion` gibst du `chat`, `global`, `ankuendigung`, `ankuendigungskanal`, `dm-anmelden` oder `dm-abmelden` ein.\n• Bei `ankuendigung` zusätzlich den Zielkanal auswählen; nur der Serverbesitzer darf eine Ankündigung im eigenen Server vorbereiten.\n• `global` ist ausschließlich für den VEXORA-Bot-Inhaber.\n\n**Leitstelle und Roleplay**\n• `/setup leitstelle` – Leitstellen-Rolle einrichten (falls freigeschaltet)\n• `/job`, `/einstempeln`, `/ausstempeln` – Beruf und Dienststatus\n• `/balance`, `/bank`, `/überweisen` – Eurokonto und Bank\n• `/einstellen`, `/feuern`, `/befördern`, `/degradieren` – Personalverwaltung mit passenden Rechten\n\n**Moderation und Support**\n• `/kick`, `/ban`, `/warn`, `/clear` – Moderation mit erforderlichen Rechten\n• `/vexora support` – private Supportanfrage\n\nNicht jeder Befehl ist auf jedem Server freigeschaltet. Nutze `/help` jederzeit erneut für diese Übersicht.");
+    if (name === "help") return reply(interaction, "🤖 **VEXORA Bot – Hilfe & Schnellstart**\n\n**KI und Ankündigungen**\n• `/ai` – nur ein KI-Slash-Befehl. Im Feld `aktion` gibst du `chat`, `global`, `ankuendigung`, `ankuendigungskanal`, `dm-anmelden` oder `dm-abmelden` ein.\n• Bei `ankuendigung` zusätzlich den Zielkanal auswählen; nur der Serverbesitzer darf eine Ankündigung im eigenen Server vorbereiten.\n• `global` ist ausschließlich für den VEXORA-Bot-Inhaber.\n\n**Leitstelle und Roleplay**\n• `/setup leitstelle` – Leitstellen-Rolle einrichten (falls freigeschaltet)\n• `/job`, `/dienstantritt` – Beruf und Dienstverwaltung über die Leitstelle\n• `/balance`, `/bank`, `/überweisen` – Eurokonto und Bank\n• `/einstellen`, `/feuern`, `/befördern`, `/degradieren` – Personalverwaltung mit passenden Rechten\n\n**Moderation und Support**\n• `/kick`, `/ban`, `/warn`, `/clear` – Moderation mit erforderlichen Rechten\n• `/vexora support` – private Supportanfrage\n\nNicht jeder Befehl ist auf jedem Server freigeschaltet. Nutze `/help` jederzeit erneut für diese Übersicht.");
     if (name === "song") return sendSongMenu(interaction, true);
     if (name === "setup") {
       if (!interaction.guildId) return reply(interaction, "Die Einrichtung funktioniert nur auf einem Discord-Server.");
@@ -387,7 +389,7 @@ client.on(Events.InteractionCreate, async interaction => {
         new ButtonBuilder().setCustomId(`vexquit:cancel:${interaction.guildId}:${interaction.user.id}`).setLabel("Abbrechen").setStyle(ButtonStyle.Secondary),
       );
       return interaction.reply({
-        content: `Möchtest du deinen Beruf **${factionNames[profile.job] || profile.job}** wirklich kündigen? Dein bisheriges Guthaben bleibt erhalten. Wenn du noch im Dienst bist, musst du dich zuerst mit **/ausstempeln** abmelden.`,
+        content: `Möchtest du deinen Beruf **${factionNames[profile.job] || profile.job}** wirklich kündigen? Dein bisheriges Guthaben bleibt erhalten. Wenn du noch im Dienst bist, muss die Leitstelle deinen Dienst zuerst beenden.`,
         components: [row], flags: MessageFlags.Ephemeral
       });
     }
@@ -422,7 +424,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.editReply({ content: "Bitte nutze /abwesend melden oder /abwesend zurueck." });
     }
 
-    if (["job", "einstempeln", "ausstempeln", "balance"].includes(name)) {
+    if (["job", "balance"].includes(name)) {
       if (!interaction.guildId) return reply(interaction, "Das Wirtschaftssystem funktioniert nur innerhalb eines Discord-Servers.");
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const baseArgs = { p_guild_id: interaction.guildId, p_user_id: interaction.user.id };

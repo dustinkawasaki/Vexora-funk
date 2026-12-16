@@ -97,7 +97,7 @@ export async function handleDispatchInteraction(interaction) {
     const result = await callDutyRpc("vexora_start_shift", { p_guild_id: interaction.guildId, p_user_id: target.id });
     const settings = await getGuildSettings(interaction.guildId);
     const members = { ...(settings.dispatchBoardMembers || {}) };
-    members[target.id] = { job: profile.career_path || profile.job, serviceNumber: profile.service_number || null, radioStatus: members[target.id]?.radioStatus || "Einsatzbereit", paused: false, startedAt: result.started_at || new Date().toISOString() };
+    members[target.id] = { job: profile.job === "dispatcher" ? (profile.career_path || profile.job) : profile.job, serviceNumber: profile.service_number || null, radioStatus: members[target.id]?.radioStatus || "Einsatzbereit", paused: false, startedAt: result.started_at || new Date().toISOString() };
     const next = { ...settings, dispatchBoardMembers: members };
     await saveGuildSettings(interaction.guildId, next, interaction.user.id);
     await refreshBoard(interaction.guild, next);

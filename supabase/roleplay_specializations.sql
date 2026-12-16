@@ -116,3 +116,18 @@ revoke all on function public.vexora_career_rate(text,integer) from public,anon,
 grant execute on function public.vexora_career_min_xp(text) to service_role;
 grant execute on function public.vexora_career_rank(text,integer) to service_role;
 grant execute on function public.vexora_career_rate(text,integer) to service_role;
+
+
+-- All three departmental dispatch careers belong to the shared dispatcher job profile.
+create or replace function public.vexora_career_family(p_path text)
+returns text language sql immutable set search_path = '' as $$
+  select case
+    when p_path in ('dispatcher','police_dispatch','fire_dispatch','ems_dispatch') then 'dispatcher'
+    when p_path like 'police_%' then 'police'
+    when p_path like 'fire_%' then 'fire'
+    when p_path like 'ems_%' then 'ems'
+    when p_path like 'military_%' then 'military'
+    when p_path like 'trucker_%' or p_path in ('trucker','bus_driver','traffic_trainer') then 'trucker'
+    else null
+  end
+$$;

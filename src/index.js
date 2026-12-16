@@ -223,16 +223,23 @@ attachActivityGuard(client);
 attachGlobalWarningAlerts(client);
 
 const factionEnv = { police: "POLICE_ROLE_ID", ems: "EMS_ROLE_ID", fire: "FIRE_ROLE_ID", trucker: "TRUCKER_ROLE_ID" };
-const factionNames = { police: "Polizei", dispatcher: "Leitstelle", ems: "Rettungsdienst", fire: "Feuerwehr", trucker: "LKW-Fahrer" };
+const factionNames = { police: "Polizei", dispatcher: "Leitstelle", police_dispatcher: "Polizeileitstelle", fire_dispatcher: "Feuerwehrleitstelle", ems_dispatcher: "Rettungsdienstleitstelle", ems: "Rettungsdienst", fire: "Feuerwehr", trucker: "LKW-Fahrer" };
 async function getEmploymentRole(guild, job, create = false) {
-  if (job === "dispatcher") {
+  const dispatcherRoles = {
+    dispatcher: ["dispatcherJobRoleId", "Leitstelle"],
+    police_dispatcher: ["policeDispatcherJobRoleId", "Polizeileitstelle"],
+    fire_dispatcher: ["fireDispatcherJobRoleId", "Feuerwehrleitstelle"],
+    ems_dispatcher: ["emsDispatcherJobRoleId", "Rettungsdienstleitstelle"]
+  };
+  if (dispatcherRoles[job]) {
     const settings = await getGuildSettings(guild.id);
-    let role = settings.dispatcherJobRoleId ? await guild.roles.fetch(settings.dispatcherJobRoleId).catch(() => null) : null;
+    const [key, roleName] = dispatcherRoles[job];
+    let role = settings[key] ? await guild.roles.fetch(settings[key]).catch(() => null) : null;
     if (!role && create) {
       const botMember = guild.members.me || await guild.members.fetchMe();
       if (!botMember.permissions.has(PermissionsBitField.Flags.ManageRoles)) throw new Error("Dem Bot fehlt die Berechtigung Rollen verwalten.");
-      role = await guild.roles.create({ name: "Leitstelle", reason: "VEXORA: Berufsrolle Leitstelle automatisch anlegen" });
-      await saveGuildSettings(guild.id, { ...settings, dispatcherJobRoleId: role.id }, null);
+      role = await guild.roles.create({ name: roleName, reason: "VEXORA: Berufsrolle Leitstelle automatisch anlegen" });
+      await saveGuildSettings(guild.id, { ...settings, [key]: role.id }, null);
     }
     return role;
   }
@@ -389,9 +396,18 @@ client.on(Events.InteractionCreate, async interaction => {
       const profile = await callDutyRpc("vexora_get_job_profile", baseArgs);
       if (!profile.has_job || !profile.is_active) return interaction.editReply("Du brauchst zuerst einen aktiven Beruf.");
       const specialization = interaction.options.getString("spezialisierung", true);
-      const required = specialization === "ems_emergency_paramedic" ? 200 : 300;
-      const label = specialization === "ems_emergency_paramedic" ? "Notarzt" : "Einsatzleitung (Feuerwehr)";
-      if (profile.job !== (specialization === "ems_emergency_paramedic" ? "ems" : "fire")) {
+      const specializationMeta = {
+        ems_emergency_paramedic: { job: "ems", required: 200, label: "Notarzt" },
+        fire_incident_command: { job: "fire", required: 300, label: "Einsatzleitung (Feuerwehr)" },
+        police_dispatch: { job: "dispatcher", required: 300, label: "Polizeileitstelle" },
+        fire_dispatch: { job: "dispatcher", required: 250, label: "Feuerwehrleitstelle" },
+        ems_dispatch: { job: "dispatcher", required: 300, label: "Rettungsdienstleitstelle" }
+      };
+      const meta = specializationMeta[specialization];
+      if (!meta) return interaction.editReply("Unbekannte Spezialisierung.");
+      const required = meta.required;
+      const label = meta.label;
+      if (profile.job !== meta.job) {
         return interaction.editReply("Diese Spezialisierung gehört nicht zu deinem aktuellen Beruf.");
       }
       try {

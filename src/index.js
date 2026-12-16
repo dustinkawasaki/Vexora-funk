@@ -279,7 +279,7 @@ client.on(Events.InteractionCreate, async interaction => {
         await interaction.reply({ content: "Dieses Berufsangebot gehört einer anderen Person.", flags: MessageFlags.Ephemeral });
         return;
       }
-      if (!["police", "dispatcher", "fire", "ems", "trucker"].includes(job) || !Number.isFinite(Number(expiresAt))) {
+      if (!["police", "dispatcher", "fire", "ems", "trucker", "police_dispatcher", "fire_dispatcher", "ems_dispatcher"].includes(job) || !Number.isFinite(Number(expiresAt))) {
         await interaction.reply({ content: "Dieses Berufsangebot ist ungültig.", flags: MessageFlags.Ephemeral });
         return;
       }
@@ -316,10 +316,20 @@ client.on(Events.InteractionCreate, async interaction => {
           const hadRole = member.roles.cache.has(role.id);
           if (!hadRole) await member.roles.add(role, `Berufsangebot angenommen: ${factionNames[job]}`);
           try {
-            await callDutyRpc("vexora_choose_job", {
-              p_guild_id: guildId, p_user_id: userId, p_job: job,
-              p_hourly_rate: getJobDefinition(job).hourlyRate
-            });
+            if (job === "dispatcher") {
+              await callDutyRpc("vexora_sync_dispatcher_job", { p_guild_id: guildId, p_user_id: userId });
+            } else if (["police_dispatcher", "fire_dispatcher", "ems_dispatcher"].includes(job)) {
+              await callDutyRpc("vexora_sync_dispatcher_job", { p_guild_id: guildId, p_user_id: userId });
+              const careerPath = job.replace("_dispatcher", "_dispatch");
+              await callDutyRpc("vexora_change_career", {
+                p_guild_id: guildId, p_user_id: userId, p_career_path: careerPath, p_allow_locked: true
+              });
+            } else {
+              await callDutyRpc("vexora_choose_job", {
+                p_guild_id: guildId, p_user_id: userId, p_job: job,
+                p_hourly_rate: getJobDefinition(job).hourlyRate
+              });
+            }
           } catch (error) {
             if (!hadRole) await member.roles.remove(role, "VEXORA: Berufsangebot wegen Datenbankfehler zurückgerollt.").catch(() => null);
             throw error;

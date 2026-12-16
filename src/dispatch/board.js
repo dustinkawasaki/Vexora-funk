@@ -7,7 +7,7 @@ import { isDispatcher, isOwner } from "../security/permissions.js";
 import { callDutyRpc } from "../economy/duty.js";
 
 const RADIO_STATES = ["Einsatzbereit", "Im Einsatz", "Nicht verfügbar", "Pause", "Rückmeldung erbeten"];
-const JOB_LABELS = { police: "Polizei", dispatcher: "Leitstelle", fire: "Feuerwehr", ems: "Rettungsdienst", trucker: "LKW-Fahrer" };
+const JOB_LABELS = { police: "Polizei", dispatcher: "Leitstelle", police_dispatch: "Polizeileitstelle", fire_dispatch: "Feuerwehrleitstelle", ems_dispatch: "Rettungsdienstleitstelle", ems_emergency_paramedic: "Notarzt", fire_incident_command: "Feuerwehr-Einsatzleitung", fire: "Feuerwehr", ems: "Rettungsdienst", trucker: "LKW-Fahrer" };
 const ephemeral = (i, content, extra = {}) => i.reply({ content, flags: MessageFlags.Ephemeral, ...extra });
 
 async function canManage(interaction) {
@@ -97,7 +97,7 @@ export async function handleDispatchInteraction(interaction) {
     const result = await callDutyRpc("vexora_start_shift", { p_guild_id: interaction.guildId, p_user_id: target.id });
     const settings = await getGuildSettings(interaction.guildId);
     const members = { ...(settings.dispatchBoardMembers || {}) };
-    members[target.id] = { job: profile.job, serviceNumber: profile.service_number || null, radioStatus: members[target.id]?.radioStatus || "Einsatzbereit", paused: false, startedAt: result.started_at || new Date().toISOString() };
+    members[target.id] = { job: profile.career_path || profile.job, serviceNumber: profile.service_number || null, radioStatus: members[target.id]?.radioStatus || "Einsatzbereit", paused: false, startedAt: result.started_at || new Date().toISOString() };
     const next = { ...settings, dispatchBoardMembers: members };
     await saveGuildSettings(interaction.guildId, next, interaction.user.id);
     await refreshBoard(interaction.guild, next);

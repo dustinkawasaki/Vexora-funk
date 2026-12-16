@@ -487,7 +487,7 @@ client.on(Events.InteractionCreate, async interaction => {
         if (name === "job") {
           const dispatchMember = await interaction.guild?.members.fetch(interaction.user.id).catch(() => null);
           const dispatchEnv = await getGuildEnv(interaction.guildId);
-          if (isDispatcher(dispatchMember, dispatchEnv)) { try { await callDutyRpc("vexora_sync_dispatcher_job", baseArgs); } catch (error) { if (String(error?.message || "").includes("Bitte beende zuerst")) return finish("Du bist noch in einem anderen Beruf eingestempelt. Bitte nutze zuerst /ausstempeln und versuche es danach erneut."); throw error; } }
+          if (isDispatcher(dispatchMember, dispatchEnv)) { try { await callDutyRpc("vexora_sync_dispatcher_job", baseArgs); } catch (error) { if (String(error?.message || "").includes("Bitte beende zuerst")) return finish("Du bist noch in einem anderen Beruf eingestempelt. Bitte lass deinen aktuellen Dienst zuerst durch die Leitstelle beenden und versuche es danach erneut."); throw error; } }
         }
         const profile = await callDutyRpc("vexora_get_job_profile", baseArgs);
         if (!profile.has_job) {
@@ -543,11 +543,12 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (name === "vexora-hilfe") {
       return interaction.reply({ embeds: [new EmbedBuilder().setColor(0x2878ff).setTitle("VEXORA Bot – Hilfe").setDescription([
-        "**Wirtschaft:** /job, /einstempeln, /ausstempeln, /balance, /kuendigen",
+        "**Wirtschaft:** /job, /dienstantritt (Leitstelle), /balance, /kuendigen, /karriere",
         "**Moderation:** /warn, /kick, /ban, /clear",
         "**Globale Moderation:** /bot warn",
-        "**Personal:** /promote, /demote, /einstellen (Berufsangebot per DM), /feuern",
-        "**Fraktionen & Funk:** /fraktion, /funk",
+        "**Personal:** /promote, /demote, /einstellen (inkl. Polizei-, Feuerwehr- und Rettungsdienstleitstelle), /feuern",
+        "**Fraktionen & Funk:** /fraktion, /funk, /leitstelle-info kanal",
+        "**Partnerschaften:** /partnerschaft neu, /partnerschaft anzeigen",
         "**Status:** /vexora-status"
       ].join("\n"))], flags: MessageFlags.Ephemeral });
     }
@@ -682,7 +683,7 @@ client.on(Events.InteractionCreate, async interaction => {
       "Du bist aktuell nicht eingestempelt.",
       "Die Leitstelle muss dich zuerst einstellen.",
       "Dein Beruf ist derzeit nicht aktiv.",
-      "Die Person ist noch im Dienst und muss sich zuerst ausstempeln.",
+      "Die Person ist noch im Dienst und muss zuerst durch die Leitstelle abgemeldet werden.",
       "Diese Person hat bereits einen anderen Beruf. Umschulung wird später ergänzt.",
       "Für diese Person ist kein Beruf hinterlegt."
     ];

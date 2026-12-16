@@ -1,6 +1,13 @@
 -- VEXORA roleplay additions: Leitstellen service numbers and XP-gated specialist paths.
 -- Run once in Supabase SQL Editor after the existing duty/career migrations.
 
+-- Allow the service-number registry to store dispatcher numbers.
+alter table public.vexora_job_service_numbers
+  drop constraint if exists vexora_job_service_numbers_job_check;
+alter table public.vexora_job_service_numbers
+  add constraint vexora_job_service_numbers_job_check
+  check (job in ('police','fire','ems','trucker','military','dispatcher'));
+
 -- Give dispatcher profiles their own LS service number instead of leaving them without one.
 create or replace function public.vexora_assign_service_number()
 returns trigger

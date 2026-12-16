@@ -5,6 +5,9 @@ import { mergeCommandDefinitions } from "./merge.js";
 const factionChoices = [
   { name: "Polizei", value: "police" },
   { name: "Leitstelle", value: "dispatcher" },
+  { name: "Polizeileitstelle", value: "police_dispatcher" },
+  { name: "Feuerwehrleitstelle", value: "fire_dispatcher" },
+  { name: "Rettungsdienstleitstelle", value: "ems_dispatcher" },
   { name: "Rettungsdienst", value: "ems" },
   { name: "Feuerwehr", value: "fire" },
   { name: "LKW-Fahrer", value: "trucker" },
@@ -35,7 +38,10 @@ const commands = [
   new SlashCommandBuilder().setName("karriere").setDescription("Wählt eine durch Erfahrung freigeschaltete Spezialisierung.")
     .addStringOption(o => o.setName("spezialisierung").setDescription("Freigeschaltete Laufbahn").setRequired(true).addChoices(
       { name: "Notarzt (Rettungsdienst · 200 XP)", value: "ems_emergency_paramedic" },
-      { name: "Einsatzleitung (Feuerwehr · 300 XP)", value: "fire_incident_command" }
+      { name: "Einsatzleitung (Feuerwehr · 300 XP)", value: "fire_incident_command" },
+      { name: "Polizeileitstelle (300 XP)", value: "police_dispatch" },
+      { name: "Feuerwehrleitstelle (250 XP)", value: "fire_dispatch" },
+      { name: "Rettungsdienstleitstelle (300 XP)", value: "ems_dispatch" }
     )),
   new SlashCommandBuilder().setName("kick").setDescription("Entfernt ein Mitglied vom Server.")
     .addUserOption(o => o.setName("mitglied").setDescription("Mitglied").setRequired(true))

@@ -27,7 +27,7 @@ async function db(method, params = {}, body = null, prefer = "") {
 }
 const ephemeral = (i, content, extra = {}) => i.reply({ content, flags: MessageFlags.Ephemeral, ...extra });
 const getOne = async id => (await db("GET", { id: "eq." + id, select: "*" }))[0] || null;
-const patch = async (id, values) => (await db("PATCH", { id: "eq." + id, select: "*" }, values, "return=representation"))[0] || null;
+const patch = async (id, values) => (await db("PATCH", { id: "eq." + id, select: "*" }, { ...values, updated_at: new Date().toISOString() }, "return=representation"))[0] || null;
 function validInvite(value) {
   if (!value) return null;
   try {
@@ -56,8 +56,7 @@ async function afterContactAcceptance(interaction, row) {
     const owner = await targetGuild.fetchOwner().catch(() => null);
     if (owner?.id === row.contact_user_id) {
       const updated = await patch(row.id, { status: "owner_approved", owner_approved_by: owner.id, owner_approved_at: new Date().toISOString(), owner_approval_method: "verified_guild_owner" });
-      await notifyRequester(interaction.client, updated || row, "✅ Der Kontakt hat zugestimmt und ist als Serverinhaber des Partner-Servers bestätigt. Möchtest du auf deinem Server einen Partnerschaftskanal erstellen?", [channelButton(updated || row), new ButtonBuilder().setCustomId("vexpartner:activate:" + row.id).setLabel("Ohne Kanal aktivieren").setStyle(ButtonStyle.Secondary)]);
-      return "Kontakt akzeptiert. Der Serverinhaber wurde bestätigt. Die anfragende Seite erhält jetzt die Freigabe zur Aktivierung.";
+      return { text: "✅ Der Kontakt hat zugestimmt und ist als Serverinhaber des Partner-Servers bestätigt. Möchtest du auf deinem Server einen Partnerschaftskanal erstellen?", buttons: [channelButton(updated || row), new ButtonBuilder().setCustomId("vexpartner:activate:" + row.id).setLabel("Ohne Kanal aktivieren").setStyle(ButtonStyle.Secondary)] };
     }
     if (owner) {
       const ownerButtons = new ActionRowBuilder().addComponents(
@@ -67,7 +66,7 @@ async function afterContactAcceptance(interaction, row) {
       const sent = await owner.send({ content: "VEXORA-Partnerschaftsanfrage für **" + row.target_server_name + "**. Der Ansprechpartner hat bereits zugestimmt. Als Serverinhaber möchtest du diese Partnerschaft genehmigen?", components: [ownerButtons] }).then(() => true).catch(() => false);
       if (sent) {
         await patch(row.id, { status: "owner_approval_pending", owner_user_id: owner.id });
-        return "Kontakt akzeptiert. Der Serverinhaber wurde um eine separate Genehmigung gebeten.";
+        return { text: "Kontakt akzeptiert. Der Serverinhaber wurde um eine separate Genehmigung gebeten.", buttons: [] };
       }
     }
   }
@@ -78,7 +77,7 @@ async function afterContactAcceptance(interaction, row) {
   const contact = await interaction.client.users.fetch(row.contact_user_id).catch(() => null);
   await contact?.send({ content: "Der Bot ist nicht auf dem Partner-Server verfügbar und kann dessen Inhaber daher nicht technisch prüfen. Wenn du Serverinhaber bist oder ausdrücklich für ihn genehmigen darfst, kannst du dies hier bestätigen. Diese Bestätigung wird als nicht technisch verifiziert gespeichert.", components: [selfButtons] }).catch(() => null);
   await patch(row.id, { status: "owner_approval_pending", owner_approval_method: "awaiting_contact_attestation" });
-  return "Kontakt akzeptiert. Da VEXORA Bot nicht auf dem Partner-Server ist, kann der Inhaber nicht automatisch geprüft werden. Der Kontakt erhält eine gekennzeichnete Selbstbestätigung.";
+  return { text: "Kontakt akzeptiert. Da VEXORA Bot nicht auf dem Partner-Server ist, kann der Inhaber nicht automatisch geprüft werden. Der Kontakt erhält eine gekennzeichnete Selbstbestätigung.", buttons: [] };
 }
 
 export async function handlePartnershipInteraction(interaction) {
@@ -146,7 +145,7 @@ export async function handlePartnershipInteraction(interaction) {
       }
       await patch(id, { status: "contact_accepted", contact_accepted_at: new Date().toISOString() });
       const result = await afterContactAcceptance(interaction, row);
-      await notifyRequester(interaction.client, row, "Der Kontakt hat die Partnerschaftsanfrage für **" + row.target_server_name + "** angenommen. " + result);
+      await notifyRequester(interaction.client, row, "Der Kontakt hat die Partnerschaftsanfrage für **" + row.target_server_name + "** angenommen. " + result.text, result.buttons || []);
       return updateMessage("Du hast zugestimmt. Die Anfrage wartet jetzt auf die Inhaberfreigabe.");
     }
     if (action === "owner_accept" || action === "owner_decline" || action === "self_owner") {

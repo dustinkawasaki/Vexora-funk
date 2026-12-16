@@ -32,7 +32,7 @@ const commands = [
       .addStringOption(o => o.setName("servername").setDescription("Name des Partner-Servers").setRequired(true).setMaxLength(100))
       .addStringOption(o => o.setName("server_id").setDescription("Discord-Server-ID des Partner-Servers").setRequired(true).setMinLength(17).setMaxLength(20))
       .addStringOption(o => o.setName("kontakt_id").setDescription("Discord-ID des Ansprechpartners").setRequired(true).setMinLength(17).setMaxLength(20))
-      .addStringOption(o => o.setName("einladung").setDescription("Optionaler Einladungslink zum Partner-Server").setMaxLength(200)))
+      .addStringOption(o => o.setName("einladung").setDescription("Optionaler Einladungslink zum Partner-Server").setMaxLength(200))),
   new SlashCommandBuilder().setName("balance").setDescription("Zeigt deinen VEXORA-Kontostand in Euro."),
   new SlashCommandBuilder().setName("kuendigen").setDescription("Kündigt deinen aktuellen Beruf nach deiner Bestätigung."),
   new SlashCommandBuilder().setName("karriere").setDescription("Wählt eine durch Erfahrung freigeschaltete Spezialisierung.")

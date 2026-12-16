@@ -39,7 +39,7 @@ export async function getGuildEnv(guildId) {
     GOODBYE_CHANNEL_ID: settings.goodbyeChannel || process.env.GOODBYE_CHANNEL_ID || "",
     FUNK_CHANNEL_ID: settings.funkChannel || process.env.FUNK_CHANNEL_ID || "",
     MODERATOR_ROLE_IDS: settings.moderatorRole || process.env.MODERATOR_ROLE_IDS || "",
-    VEXORA_DISPATCHER_ROLE_IDS: settings.dispatcherRole || process.env.VEXORA_DISPATCHER_ROLE_IDS || "",
+    VEXORA_DISPATCHER_ROLE_IDS: [settings.dispatcherRole, settings.policeDispatcherJobRoleId, settings.fireDispatcherJobRoleId, settings.emsDispatcherJobRoleId].filter(Boolean).join(",") || process.env.VEXORA_DISPATCHER_ROLE_IDS || "",
     VEXORA_LOGS_ENABLED: settings.logsEnabled === false ? "false" : "true",
     VEXORA_FILTER_ENABLED: settings.filterEnabled === true ? "true" : "false",
     VEXORA_SPAM_ENABLED: settings.securityDefaultsVersion !== 1 || settings.spamEnabled !== false ? "true" : "false",

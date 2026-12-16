@@ -382,6 +382,31 @@ client.on(Events.InteractionCreate, async interaction => {
       setupCommandState.set(interaction.guildId, false);
       return interaction.editReply({ content: `Leitstellen-Rolle gespeichert: <@&${role.id}>. Der Einrichtungsbefehl wurde wieder ausgeblendet. Du kannst ihn jederzeit im VEXORA-Dashboard erneut aktivieren.` });
     }
+    if (name === "karriere") {
+      if (!interaction.guildId) return reply(interaction, "Karriere-Spezialisierungen funktionieren nur auf einem Discord-Server.");
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      const baseArgs = { p_guild_id: interaction.guildId, p_user_id: interaction.user.id };
+      const profile = await callDutyRpc("vexora_get_job_profile", baseArgs);
+      if (!profile.has_job || !profile.is_active) return interaction.editReply("Du brauchst zuerst einen aktiven Beruf.");
+      const specialization = interaction.options.getString("spezialisierung", true);
+      const required = specialization === "ems_emergency_paramedic" ? 200 : 300;
+      const label = specialization === "ems_emergency_paramedic" ? "Notarzt" : "Einsatzleitung (Feuerwehr)";
+      if (profile.job !== (specialization === "ems_emergency_paramedic" ? "ems" : "fire")) {
+        return interaction.editReply("Diese Spezialisierung gehört nicht zu deinem aktuellen Beruf.");
+      }
+      try {
+        const result = await callDutyRpc("vexora_change_career", {
+          ...baseArgs, p_career_path: specialization, p_allow_locked: false
+        });
+        return interaction.editReply("✅ Deine Laufbahn wurde auf **" + label + "** umgestellt. Neuer Rang: **" + result.rank_name + "** · XP in dieser Laufbahn: " + result.career_xp + ".");
+      } catch (error) {
+        if (String(error.message).includes("noch nicht freigeschaltet")) {
+          return interaction.editReply("Diese Spezialisierung ist noch gesperrt. Du brauchst mindestens **" + required + " XP** in deinem Beruf. Dein aktueller Stand: **" + (profile.career_xp || 0) + " XP**.");
+        }
+        throw error;
+      }
+    }
+
     if (name === "kuendigen") {
       if (!interaction.guildId) return reply(interaction, "Diesen Befehl kannst du nur auf einem Discord-Server verwenden.");
       const profile = await callDutyRpc("vexora_get_job_profile", { p_guild_id: interaction.guildId, p_user_id: interaction.user.id });

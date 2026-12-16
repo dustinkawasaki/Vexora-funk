@@ -93,6 +93,7 @@ export async function registerCommands({ token, clientId, guildIds }) {
     const existing = await rest.get(route);
     const body = mergeCommandDefinitions(existing, additions, {
       removeNames: settings.setupCommandEnabled === true ? ["kündigen", "einstempeln", "ausstempeln"] : ["kündigen", "setup", "einstempeln", "ausstempeln"],
+      preferAdditions: true,
     });
     await rest.put(route, { body });
   }

@@ -32,6 +32,11 @@ const commands = [
       .addStringOption(o => o.setName("einladung").setDescription("Optionaler Einladungslink zum Partner-Server").setMaxLength(200)))
   new SlashCommandBuilder().setName("balance").setDescription("Zeigt deinen VEXORA-Kontostand in Euro."),
   new SlashCommandBuilder().setName("kuendigen").setDescription("Kündigt deinen aktuellen Beruf nach deiner Bestätigung."),
+  new SlashCommandBuilder().setName("karriere").setDescription("Wählt eine durch Erfahrung freigeschaltete Spezialisierung.")
+    .addStringOption(o => o.setName("spezialisierung").setDescription("Freigeschaltete Laufbahn").setRequired(true).addChoices(
+      { name: "Notarzt (Rettungsdienst · 200 XP)", value: "ems_emergency_paramedic" },
+      { name: "Einsatzleitung (Feuerwehr · 300 XP)", value: "fire_incident_command" }
+    )),
   new SlashCommandBuilder().setName("kick").setDescription("Entfernt ein Mitglied vom Server.")
     .addUserOption(o => o.setName("mitglied").setDescription("Mitglied").setRequired(true))
     .addStringOption(o => o.setName("grund").setDescription("Grund der Maßnahme").setMaxLength(400)),

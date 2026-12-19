@@ -906,7 +906,7 @@ function adventMessage(status){
   ?"🎄 Der VEXORA-Adventskalender ist vom **1. bis 24. Dezember** geöffnet. Schau im Dezember wieder vorbei!"
   :claimed
    ?"🎁 **Türchen "+door+" von 24** wurde bereits geöffnet.\n\nDeine Belohnung: **"+String(status.reward_label||"bereits abgeholt")+"**"+(door>=24?"\n\n🏁 Das war das große Finale! Deine Belohnungen bleiben erhalten. Der Adventskalender-Befehl wird ab 00:00 Uhr entfernt.":"\n\nDas nächste Türchen kannst du morgen öffnen.")
-   :"🎅 **Türchen "+door+" von 24**\n\nHinter jedem Türchen wartet eine zufällige VEXORA-Belohnung. Jede Person erhält ihre eigene Ziehung und kann das heutige Türchen einmal öffnen.";
+   :door>=24?"🎁 **Das große VEXORA-Finale – Türchen 24!**\n\nHeute wartet das stärkste Geschenk des gesamten Adventskalenders auf dich:\n💶 **10.000 €** dauerhaft\n⭐ **1.000 XP** dauerhaft\n🧠 **500 zusätzliche KI-Anfragen** – 7 Tage gültig\n⚡ **2× XP und 2× Verdienst** – 24 Stunden\n\nNur einmal pro Spieler!":"🎅 **Türchen "+door+" von 24**\n\nHinter jedem Türchen wartet eine zufällige VEXORA-Belohnung. Jede Person erhält ihre eigene Ziehung und kann das heutige Türchen einmal öffnen.";
  return {
   content:open?"":description,
   embeds:open?[{title:"🎄 VEXORA · Adventskalender",description,color:0x9b59b6,footer:{text:"VEXORA Adventskalender · "+year}}]:[],

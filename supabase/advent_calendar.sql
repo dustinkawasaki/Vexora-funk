@@ -54,21 +54,21 @@ begin
   if p_guild_id !~ '^[0-9]{17,20}$' or p_user_id !~ '^[0-9]{17,20}$' then
     raise exception 'Ungültige Server- oder Benutzer-ID';
   end if;
-  if pg_catalog.extract(month from v_today) <> 12 or pg_catalog.extract(day from v_today) not between 1 and 24 then
-    return pg_catalog.jsonb_build_object('event_open',false,'year',pg_catalog.extract(year from v_today)::integer);
+  if pg_catalog.date_part('month',v_today) <> 12 or pg_catalog.date_part('day',v_today) not between 1 and 24 then
+    return pg_catalog.jsonb_build_object('event_open',false,'year',pg_catalog.date_part('year',v_today)::integer);
   end if;
   select * into v_claim from public.vexora_advent_claims
    where guild_id=p_guild_id and user_id=p_user_id
-     and advent_year=pg_catalog.extract(year from v_today)::integer
-     and door=pg_catalog.extract(day from v_today)::integer;
+     and advent_year=pg_catalog.date_part('year',v_today)::integer
+     and door=pg_catalog.date_part('day',v_today)::integer;
   if found then
-    return pg_catalog.jsonb_build_object('event_open',true,'year',pg_catalog.extract(year from v_today)::integer,
-      'door',pg_catalog.extract(day from v_today)::integer,'claimed',true,
+    return pg_catalog.jsonb_build_object('event_open',true,'year',pg_catalog.date_part('year',v_today)::integer,
+      'door',pg_catalog.date_part('day',v_today)::integer,'claimed',true,
       'reward_type',v_claim.reward_type,'reward_amount',v_claim.reward_amount,
       'reward_hours',v_claim.reward_hours,'reward_label',v_claim.reward_label);
   end if;
-  return pg_catalog.jsonb_build_object('event_open',true,'year',pg_catalog.extract(year from v_today)::integer,
-    'door',pg_catalog.extract(day from v_today)::integer,'claimed',false);
+  return pg_catalog.jsonb_build_object('event_open',true,'year',pg_catalog.date_part('year',v_today)::integer,
+    'door',pg_catalog.date_part('day',v_today)::integer,'claimed',false);
 end;
 $$;
 
@@ -91,11 +91,11 @@ begin
   if p_guild_id !~ '^[0-9]{17,20}$' or p_user_id !~ '^[0-9]{17,20}$' then
     raise exception 'Ungültige Server- oder Benutzer-ID';
   end if;
-  if pg_catalog.extract(month from v_today) <> 12 or pg_catalog.extract(day from v_today) not between 1 and 24 then
+  if pg_catalog.date_part('month',v_today) <> 12 or pg_catalog.date_part('day',v_today) not between 1 and 24 then
     raise exception 'Der Adventskalender ist nur vom 1. bis 24. Dezember geöffnet.';
   end if;
-  v_year := pg_catalog.extract(year from v_today)::integer;
-  v_door := pg_catalog.extract(day from v_today)::integer;
+  v_year := pg_catalog.date_part('year',v_today)::integer;
+  v_door := pg_catalog.date_part('day',v_today)::integer;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(p_guild_id),pg_catalog.hashtext(p_user_id));
   select * into v_claim from public.vexora_advent_claims
    where guild_id=p_guild_id and user_id=p_user_id and advent_year=v_year and door=v_door;

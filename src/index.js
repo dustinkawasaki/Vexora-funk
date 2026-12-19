@@ -36,20 +36,6 @@ const setupCommandState = new Map();
 const aiDmCooldown = new Map();
 const developerIds = () => (process.env.VEXORA_DEVELOPER_IDS || "").split(",").map(id => id.trim()).filter(id => /^\d{17,20}$/.test(id));
 
-async function saveUpdateDmPreference(userId, enabled) {
-  const base = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key) throw new Error("Die Benachrichtigungsdatenbank ist nicht eingerichtet.");
-  const url = new URL("/rest/v1/vexora_user_preferences", base);
-  url.searchParams.set("on_conflict", "user_id");
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ user_id: userId, update_dm_enabled: enabled, update_dm_enabled_at: enabled ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
-  });
-  if (!response.ok) throw new Error("Speichern der Update-DM-Einstellung fehlgeschlagen (HTTP " + response.status + ").");
-}
-
 async function updateBotPresence() {
   const count = client.guilds.cache.size;
   client.user?.setActivity(`auf ${count} Discord-Servern`);
@@ -92,8 +78,8 @@ async function sendGuildWelcome(guild) {
     "**Jederzeit:** `/help` – alle wichtigen Befehle und Erklärungen.",
     "",
     "**KI und Nachrichten:**",
-    "• Nutze /ai für die KI. Im KI-Menü kannst du freiwillig Update-DMs aktivieren oder ablehnen. Deine Auswahl wird gespeichert.",
-    "• Serverinhaber und internes VEXORA-Team erhalten wichtige Release-Informationen automatisch. Normale Mitglieder erhalten Release-DMs nur nach eigener Zustimmung.",
+    "• Nutze /ai für die KI. Wichtige VEXORA-Updates werden automatisch per DM versendet, sofern Discord Direktnachrichten zulassen.",
+    "• Alle Servermitglieder erhalten wichtige Release-Informationen automatisch per DM, sofern Discord Direktnachrichten zulassen.",
     "• Für `ankuendigung` zusätzlich den Zielkanal auswählen; nur der Serverbesitzer darf die eigene Server-Ankündigung erstellen.",
     "• `global` ist ausschließlich für den VEXORA-Bot-Inhaber freigegeben.",    "",
     "**Leitstelle:** Nutze `/setup leitstelle`, falls die Einrichtung für diesen Server freigeschaltet ist.",
@@ -119,11 +105,7 @@ async function sendGuildWelcome(guild) {
   });
   if (target) {
     await target.send({
-      content: "👋 **VEXORA Bot ist jetzt auf diesem Server!**\n\nStarte mit `/help` für die Befehlsübersicht. Möchtest du freiwillige Direktnachrichten zu VEXORA-Updates erhalten? Du kannst deine Auswahl jederzeit ändern.\n\n-# VEXORA Bot – automatische Begrüßung",
-      components: [new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId("vexnotify:yes").setLabel("Update-DMs aktivieren").setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId("vexnotify:no").setLabel("Nein, danke").setStyle(ButtonStyle.Secondary)
-      )],
+      content: "👋 **VEXORA Bot ist jetzt auf diesem Server!**\n\nStarte mit `/help` für die Befehlsübersicht. Wichtige VEXORA-Updates werden automatisch per Direktnachricht versendet, sofern deine Discord-DM-Einstellungen dies zulassen.\n\n-# VEXORA Bot – automatische Begrüßung",
       allowedMentions: { parse: [] }
     }).catch(error => {
       console.error("VEXORA: Begrüßungsnachricht im Serverkanal fehlgeschlagen:", error.message);
@@ -265,18 +247,6 @@ client.on(Events.InteractionCreate, async interaction => {
     if (await handleDispatchInteraction(interaction)) return;
     if (await handlePartnershipInteraction(interaction)) return;
     if (await handleAdventInteraction(interaction)) return;
-    if (interaction.isButton() && interaction.customId.startsWith("vexnotify:")) {
-      const enabled = interaction.customId === "vexnotify:yes";
-      if (!["vexnotify:yes", "vexnotify:no"].includes(interaction.customId)) return;
-      await interaction.deferUpdate();
-      try {
-        await saveUpdateDmPreference(interaction.user.id, enabled);
-        await interaction.editReply({ content: enabled ? "✅ Du erhältst ab jetzt freiwillige VEXORA-Update-DMs. Du kannst sie jederzeit über die Update-Einstellungen wieder abbestellen." : "Alles klar! Du erhältst keine freiwilligen VEXORA-Update-DMs. Wichtige persönliche Nachrichten zu deinen Aktionen, zum Beispiel ein Berufsangebot, bleiben davon unberührt.", components: [] });
-      } catch (error) {
-        await interaction.followUp({ content: error.message, flags: MessageFlags.Ephemeral }).catch(() => null);
-      }
-      return;
-    }
     if (interaction.isButton() && interaction.customId.startsWith("vexhire:")) {
       const [, action, guildId, userId, job, expiresAt, dispatcherId] = interaction.customId.split(":");
       if (interaction.user.id !== userId) {

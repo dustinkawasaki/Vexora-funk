@@ -16,6 +16,7 @@ import { handleSupportInteraction } from "./support.js";
 import { handleDispatchInteraction } from "./dispatch/board.js";
 import { handlePartnershipInteraction } from "./partnerships/index.js";
 import { handleAdventInteraction } from "./advent/index.js";
+import { attachPlayerMessageXp } from "./economy/playerProgress.js";
 
 const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID"];
 const missing = required.filter(key => !process.env[key]);
@@ -217,6 +218,7 @@ client.on(Events.GuildCreate, async guild => {
 
 client.on(Events.GuildDelete, updateBotPresence);
 client.on(Events.MessageCreate, message => { void answerDirectMessage(message); });
+attachPlayerMessageXp(client);
 
 attachMessageScanner(client);
 attachLogging(client);

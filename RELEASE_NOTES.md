@@ -1,26 +1,29 @@
-# VEXORA Bot 1.1.6 – Testfreigabe für Vexora RP
+# VEXORA Bot 1.1.6 – Feiertags- und Community-Update
 
-## Neu
-- Automatische Release-DMs an konfigurierte Bot-Developer/Owner und interne Bot-Teammitglieder, Bot-Moderatoren und Bot-Admins.
-- Neue Bot-Teammitglieder erhalten direkt nach der Rollenzuweisung eine persönliche DM.
-- Normale Nutzer erhalten Release-DMs weiterhin nur nach ausdrücklicher Anmeldung.
-- Manuelle globale KI-DMs gehen ausschließlich an ausdrücklich angemeldete Empfänger; Serverbesitzer, Team und Absender werden dafür nicht automatisch ergänzt. Die automatischen Release-DMs an Bot-Owner und internes Team bleiben davon getrennt.
+## Automatische Update-DMs
+- Wichtige VEXORA-Veröffentlichungen werden automatisch an Servermitglieder per Direktnachricht gesendet, sofern Discord die DM-Zustellung erlaubt.
+- Die Buttons „Update-DMs aktivieren“ und „Nein, danke“ wurden aus dem KI-Menü und den Begrüßungs-/Dashboard-Einstellungen entfernt. Eine Anmeldung ist nicht mehr erforderlich.
 
-## Sicherheit – drei Schutzebenen
-1. Worker-Request-Grenze: Origin-Allowlist, begrenzte Request-Größen und Sicherheitsheader.
-2. Globaler Durable-Object-Rate-Limiter mit eigenen Limits pro Route und Client-IP.
-3. Discord-Signatur-/Replay-Prüfung, OAuth-Sitzungen, Developer-Allowlist und serverbezogene Rechte-/Rollenhierarchieprüfungen.
+## Weihnachtsgeschenk – 24. Dezember 2026
+- Jedes Servermitglied erhält eine persönliche Weihnachts-DM von VEXORA und Dustin_Kawasaki.
+- Über den Button „Abholen“ gibt es einmalig pro Server: 2.000 Ingame-Euro dauerhaft, 30 XP dauerhaft und 150 zusätzliche KI-Anfragen für 24 Stunden.
+- VEXORA veröffentlicht zusätzlich eine Weihnachtsankündigung im Ankündigungskanal oder ersatzweise in #allgemein.
 
-- Der alte VEXORA-Security-Event-Endpunkt wurde entfernt. VEXORA Bot und VEXORA Security bleiben vollständig getrennt.
-- Die Security-App besitzt eigene CSP-, API-Allowlist- und Supabase-RLS-Schutzebenen.
+## Silvester-Update – Start am 1. Januar 2027 um 00:00 Uhr (MEZ)
+- Jedes Servermitglied erhält automatisch 5.000 Ingame-Euro und 100 XP.
+- Doppelte XP und doppelte Ingame-Einnahmen gelten bis zum 1. Januar 2027 um 16:00 Uhr (MEZ).
+- Das tägliche KI-Limit beträgt sieben Tage lang 250 Anfragen für Mitglieder und 300 Anfragen für Serverinhaber. Ende: 8. Januar 2027 um 00:00 Uhr (MEZ).
+- VEXORA sendet persönliche Neujahrs-DMs und veröffentlicht eine Ankündigung im passenden Serverkanal.
+- Belohnungen sind serverseitig gegen doppelte Vergabe abgesichert.
 
-## Verbesserungen
-- Worker und Node-Gateway führen Slash-Command-Registrierungen zusammen, statt gegenseitig Befehle zu überschreiben.
-- Der Kündigungsbefehl verwendet den ASCII-Namen `/kuendigen`, damit beide Registrierungswege denselben Befehl verwenden.
-- Interne Bot-Moderator-/Admin-Ränge werden auch bei globalen Verwarnungen geprüft.
+## Spielerfortschritt
+- Der Node-Gateway-Code enthält allgemeine Spieler-XP und Ränge unabhängig von einem Roleplay-Beruf. Qualifizierende Nachrichten bringen 5–15 XP; ein Cooldown schützt vor Spam.
+- Der Gateway-Dienst muss auf dem Bot-Hoster aktuell laufen, damit Nachrichten-XP verarbeitet werden.
 
-## Firewall-Test
-- Live-Smoke-Test nach dem Worker-Deployment: fremde Origin blockiert (403), zu große Requests blockiert (413), unsignierte Discord-Interaktion abgewiesen (401), alte Security-Bridge nicht vorhanden (404), 91. Anfrage im Minutenfenster rate-limited (429).
+## Zustellungshinweise
+- Discord kann Direktnachrichten verhindern, wenn Empfänger ihre Privatsphäre-Einstellungen entsprechend gesetzt haben.
+- Für den vollständigen Versand an alle Servermitglieder muss der Discord-Bot den privilegierten Server-Members-Intent besitzen.
 
-## Testhinweis
-Dies ist die Testfreigabe für den RP-Server Vexora RP. Ein dauerhaft laufender Node.js-Gateway-Host ist für Gateway-Ereignisse wie Live-Logs, Join-/Leave-Meldungen und den Nachrichtenfilter zusätzlich erforderlich.
+## Sicherheit
+- Worker-Request-Grenze, Rate-Limits, Discord-Signatur-/Replay-Prüfung und serverbezogene Rechteprüfungen bleiben aktiv.
+- VEXORA Bot und VEXORA Security bleiben vollständig getrennt.

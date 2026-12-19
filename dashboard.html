@@ -98,7 +98,7 @@ main{padding-top:clamp(28px,4vw,54px)}
 .policy-content h3{margin:20px 0 6px;color:#fff;font-size:16px}
 .policy-content ul{padding-left:22px;color:#c6d0e0;line-height:1.65}
 @media(max-width:520px){.consent-links{grid-template-columns:1fr}.consent-card,.policy-card{border-radius:17px;padding:18px}.policy-backdrop{padding:8px}}
-</style></head>
+\n.dashboard-menu-wrap{position:relative}.menu-trigger{min-width:42px;font-size:23px;line-height:1;padding:8px 12px}.dashboard-menu{position:absolute;right:0;top:calc(100% + 9px);min-width:170px;padding:7px;border:1px solid rgba(145,177,226,.28);border-radius:13px;background:#101a2b;box-shadow:0 16px 40px rgba(0,0,0,.4);z-index:30}.dashboard-menu button{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--text);padding:11px 12px;font:inherit;font-weight:700;cursor:pointer}.dashboard-menu button:hover{background:rgba(139,180,255,.14)}.field .field-reload{justify-self:start;margin-top:3px;padding:7px 10px;font-size:12px;min-height:34px}\n</style></head>
 <body>
 <div id="consentGate" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
  <div class="consent-card">
@@ -127,7 +127,7 @@ main{padding-top:clamp(28px,4vw,54px)}
  </div>
 </div>
 <div id="infoDetailModal" class="policy-backdrop" role="dialog" aria-modal="true" aria-labelledby="infoDetailTitle" hidden><div class="policy-card"><h2 id="infoDetailTitle">VEXORA-Information</h2><div id="infoDetailContent" class="policy-content"></div><div class="actions"><button class="btn primary" type="button" id="closeInfoDetail">Schließen</button></div></div></div>
-<header><a class="brand" href="./">VEXORA <span>BOT</span></a><div style="display:flex;gap:8px;align-items:center"><a class="btn primary" id="loginBtn" href="https://vexora-discord.dustinleon11.workers.dev/auth/login">Konto verbinden</a><a class="btn" href="./">Zur Website</a></div></header>
+<header><a class="brand" href="./">VEXORA <span>BOT</span></a><div style="display:flex;gap:8px;align-items:center;position:relative"><a class="btn primary" id="loginBtn" href="https://vexora-discord.dustinleon11.workers.dev/auth/login">Konto verbinden</a><a class="btn" href="./">Zur Website</a><div class="dashboard-menu-wrap"><button class="btn menu-trigger" id="dashboardMenuBtn" type="button" aria-label="Dashboard-Menü" aria-expanded="false">⋮</button><div class="dashboard-menu hidden" id="dashboardMenu"><button type="button" id="openInfoCenter">Mehr lesen</button></div></div></div></header>
 <div class="layout">
 <aside><nav class="nav">
 <a class="active" href="#overview">Übersicht</a><a href="#infocenter">🔔 Infocenter</a><a href="#mySongs">🎵 Meine Songs</a><a href="./music-studio.html">🎵 Song erstellen</a><a id="ownerNav" href="#ownerPanel" style="display:none">Owner-Bereich</a><a href="#modules">Funktionen</a><a href="#setup">Server-Einrichtung</a><a href="#logs">Logs & Kanäle</a><a href="#notifications">DM-Meldungen</a><a href="#protection">Schutzsysteme</a><a href="#moderation">Moderation</a><a href="#team">Team & Rechte</a>
@@ -135,7 +135,7 @@ main{padding-top:clamp(28px,4vw,54px)}
 <main>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><p class="muted" style="margin:0 0 5px">VEXORA CONTROL CENTER</p><h1>Dashboard</h1><p class="muted">Verwalte VEXORA-Einstellungen für deinen Discord-Server.</p></div><span class="status" id="connectionStatus"><i class="dot"></i> Nicht angemeldet</span></div>
 <div class="notice" id="connectionNotice"><b>Hinweis:</b> Du kannst das Infocenter nach deiner Zustimmung auch ohne Discord-Verbindung nutzen. Für Servereinstellungen und die persönliche DM-Anmeldung kannst du dein Konto später verbinden.</div>
-<section class="section" id="infocenter">
+<section class="section" id="infocenter" hidden><div class="actions" style="justify-content:flex-end;margin:0 0 12px"><button class="btn" id="closeInfoCenter" type="button">Infobereich schließen</button></div>
  <div class="infocenter-hero"><p class="muted" style="margin:0 0 5px;letter-spacing:.12em">VEXORA INFORMATION CENTER</p><h2 style="font-size:clamp(24px,4vw,34px);margin:0 0 8px">Bleib immer auf dem neuesten Stand.</h2><p class="muted">Neuigkeiten, neue Funktionen, Verbesserungen und wichtige Hinweise rund um deinen VEXORA Bot – verständlich erklärt.</p></div>
  <h3>Informationsbereiche</h3>
  <div class="modulegrid info-topic-grid">
@@ -347,6 +347,20 @@ document.getElementById("ownerGuildSelect").addEventListener("change",loadOwnerS
 document.getElementById("ownerSupportSave").addEventListener("click",saveOwnerSupportConfig);
 document.getElementById("ownerMemberSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ownerSearchMembers();}});
 document.getElementById("ownerApplyBtn").addEventListener("click",ownerApplyRole);
+const dashboardMenu=document.getElementById("dashboardMenu"),dashboardMenuBtn=document.getElementById("dashboardMenuBtn");
+function closeDashboardMenu(){dashboardMenu.classList.add("hidden");dashboardMenuBtn.setAttribute("aria-expanded","false");}
+dashboardMenuBtn.addEventListener("click",event=>{event.stopPropagation();const opening=dashboardMenu.classList.contains("hidden");dashboardMenu.classList.toggle("hidden");dashboardMenuBtn.setAttribute("aria-expanded",String(opening));});
+document.addEventListener("click",event=>{if(!event.target.closest(".dashboard-menu-wrap"))closeDashboardMenu();});
+document.getElementById("openInfoCenter").addEventListener("click",()=>{closeDashboardMenu();const panel=document.getElementById("infocenter");panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});});
+document.getElementById("closeInfoCenter").addEventListener("click",()=>{document.getElementById("infocenter").hidden=true;document.getElementById("overview").scrollIntoView({behavior:"smooth",block:"start"});});
+for(const [fieldIds,loader,label] of [
+ [["logChannel","welcomeChannel","goodbyeChannel","funkChannel","personnelChannelId","filterReviewChannel","quarantineChannel","updateAnnouncementChannel"],loadGuildChannels,"Kanäle neu laden"],
+ [["kickRole","banRole","muteRole","dispatcherRole","moderatorRole","policeFactionRole","fireFactionRole","emsFactionRole","truckerFactionRole","militaryFactionRole"],loadGuildRoles,"Rollen neu laden"]
+]){
+ const first=document.getElementById(fieldIds[0]);
+ if(first){const container=first.closest(".field");if(container&&!container.querySelector(".field-reload")){const btn=document.createElement("button");btn.type="button";btn.className="btn field-reload";btn.textContent=label;btn.addEventListener("click",async()=>{btn.disabled=true;try{await loader();}finally{btn.disabled=false;}});container.append(btn);}}
+}
+
 
 document.querySelectorAll('input[name="filterLevelChoice"]').forEach(el=>el.addEventListener("change",()=>{document.getElementById("filterLevel").value=el.value;syncFilterLevelButtons();}));document.getElementById("saveBtn").addEventListener("click",saveGuildConfig);
 document.getElementById("reloadServersBtn").addEventListener("click",connectDiscord);

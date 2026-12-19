@@ -13,6 +13,7 @@ const factionChoices = [
   { name: "LKW-Fahrer", value: "trucker" },
 ];
 const commands = [
+  new SlashCommandBuilder().setName("adventskalender").setDescription("Öffnet dein tägliches VEXORA-Adventskalender-Türchen."),
   new SlashCommandBuilder().setName("vexora").setDescription("VEXORA-Funktionen.").addSubcommand(sub => sub.setName("support").setDescription("Erstellt eine private Supportanfrage mit Formular.")),
   new SlashCommandBuilder().setName("vexora-status").setDescription("Zeigt den Status von VEXORA Bot."),
   new SlashCommandBuilder().setName("job").setDescription("Zeigt deine Personalakte.").addSubcommand(sub => sub.setName("me").setDescription("Zeigt deine eigene Personalakte.")),

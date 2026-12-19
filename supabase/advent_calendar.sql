@@ -120,15 +120,15 @@ begin
     update public.vexora_job_profiles set total_xp=total_xp+v_amount,career_xp=career_xp+v_amount,updated_at=pg_catalog.now()
      where guild_id=p_guild_id and user_id=p_user_id;
     insert into public.vexora_career_progress(guild_id,user_id,career_path,xp)
-      values(p_guild_id,p_user_id,coalesce(v_profile.career_path,'dispatcher'),v_amount)
+      values(p_guild_id,p_user_id,coalesce(v_profile.career_path,public.vexora_initial_career(v_profile.job)),v_amount)
       on conflict(guild_id,user_id,career_path) do update
       set xp=public.vexora_career_progress.xp+excluded.xp,updated_at=pg_catalog.now();
     select xp into v_xp from public.vexora_career_progress
-     where guild_id=p_guild_id and user_id=p_user_id and career_path=coalesce(v_profile.career_path,'dispatcher');
+     where guild_id=p_guild_id and user_id=p_user_id and career_path=coalesce(v_profile.career_path,public.vexora_initial_career(v_profile.job));
     v_level := case when v_xp>=1000 then 6 when v_xp>=650 then 5 when v_xp>=400 then 4 when v_xp>=200 then 3 when v_xp>=75 then 2 else 1 end;
     update public.vexora_job_profiles set career_xp=v_xp,career_level=v_level,
-      rank_name=public.vexora_career_rank(coalesce(v_profile.career_path,'dispatcher'),v_level),
-      hourly_rate=public.vexora_career_rate(coalesce(v_profile.career_path,'dispatcher'),v_level),updated_at=pg_catalog.now()
+      rank_name=public.vexora_career_rank(coalesce(v_profile.career_path,public.vexora_initial_career(v_profile.job)),v_level),
+      hourly_rate=public.vexora_career_rate(coalesce(v_profile.career_path,public.vexora_initial_career(v_profile.job)),v_level),updated_at=pg_catalog.now()
      where guild_id=p_guild_id and user_id=p_user_id;
   elsif v_type='money' then
     v_amount := case when pg_catalog.random()<0.5 then 100 else 250 end;

@@ -1442,8 +1442,23 @@ async function updateDeployNotification(env,release){
  if(!teamResponse.ok)throw Error("VEXORA-Bot-Team konnte nicht für Update-DMs geladen werden: "+teamResponse.status);
  for(const member of await teamResponse.json()){if(validSnowflake(member.user_id)&&!recipientIds.has(member.user_id)){recipientIds.add(member.user_id);automaticStaffRecipients++;}}
  let dmSent=0,dmFailed=0;
- const dmContent=("📢 **VEXORA BOT – UPDATE**\n**"+title+"**\nVersion: "+version+"\n\n"+safeSummary+"\n\nWeitere Informationen: "+dashboardUrl).slice(0,1900);
+ let aiReleaseText="";
+ if(env.AI&&typeof env.AI.run==="function"){
+  try{
+   const aiResult=await env.AI.run("@cf/zai-org/glm-4.7-flash",{messages:[
+    {role:"system",content:"Du bist VEXORA-KI. Schreibe eine kurze, natürliche deutsche Zusammenfassung für eine Discord-Update-DM. Nutze ausschließlich die bereitgestellten Fakten. Erfinde keine Funktionen, Änderungen, Termine oder Vorteile. Wenn die Stichpunkte unklar sind, bleibe allgemein. Keine technischen Interna, Links, Erwähnungen oder Markdown-Überschriften. Maximal 3 kurze Sätze."},
+    {role:"user",content:"Update-Titel: "+title+"\nVersion: "+version+"\nGeprüfte öffentliche Änderungen:\n"+(notes.length?notes.map(x=>"- "+x).join("\n"):"Keine einzelnen öffentlichen Änderungspunkte verfügbar.")}
+   ],max_completion_tokens:180,temperature:0.65,chat_template_kwargs:{enable_thinking:false}});
+   const raw=aiResult?.choices?.[0]?.message?.content??aiResult?.response??aiResult?.output_text??aiResult?.output??"";
+   aiReleaseText=(Array.isArray(raw)?raw.map(x=>typeof x==="string"?x:x?.text||"").join(""):String(raw)).trim().slice(0,650);
+   if(/@everyone|@here|https?:\/\/|\b(?:token|secret|passwort|password|api[-_ ]?key|webhook|endpoint)\b/i.test(aiReleaseText))aiReleaseText="";
+  }catch(error){console.log(JSON.stringify({event:"release_ai_summary_fallback",message:String(error?.message||error).slice(0,120)}))}
+ }
+ const summaryText=aiReleaseText||safeSummary;
+ const openers=["Hier ist das neueste Update für dich:","VEXORA hat neue Verbesserungen erhalten:","Ein neues VEXORA-Update ist verfügbar:","Das gibt es Neues bei VEXORA:"];
  for(const userId of recipientIds){
+  const opener=openers[[...userId].reduce((sum,char)=>sum+char.charCodeAt(0),0)%openers.length];
+  const dmContent=("🚀 **VEXORA – UPDATE**\n"+opener+"\n\n**"+title+"**\nVersion: "+version+"\n\n"+summaryText+"\n\nWeitere Informationen: "+dashboardUrl).slice(0,1900);
   try{await dmUser(env,userId,dmContent,[]);dmSent++}
   catch(e){dmFailed++;console.log(JSON.stringify({event:"deploy_release_dm_failed",user_id:userId,message:String(e?.message||e).slice(0,140)}))}
  }

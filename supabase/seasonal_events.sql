@@ -96,7 +96,7 @@ begin
  select coalesce(sum(granted_questions-used_questions),0)::integer into v_bonus_remaining from public.vexora_advent_ai_bonus
  where user_id=p_user_id and expires_at>pg_catalog.now() and used_questions<granted_questions;
  select coalesce(bonus_question_count,0) into v_bonus_used_today from public.vexora_ai_daily_usage where user_id=p_user_id and usage_date=p_usage_date;
- select max(daily_limit) into v_event_limit from public.vexora_newyear_ai_limits where user_id=p_user_id and starts_at<=pg_catalog.now() and expires_at>pg_catalog.now();
+ select max(lim.daily_limit) into v_event_limit from public.vexora_newyear_ai_limits lim where lim.user_id=p_user_id and lim.starts_at<=pg_catalog.now() and lim.expires_at>pg_catalog.now();
  v_limit:=greatest(25+v_bonus_remaining+coalesce(v_bonus_used_today,0),coalesce(v_event_limit,25));
  insert into public.vexora_ai_daily_usage as usage(user_id,usage_date,question_count,bonus_question_count) values(p_user_id,p_usage_date,1,0)
  on conflict(user_id,usage_date) do update set question_count=usage.question_count+1 where usage.question_count<v_limit returning question_count into v_count;

@@ -5,12 +5,13 @@ const EPHEMERAL = { flags: MessageFlags.Ephemeral };
 const dateLabel = day => "Türchen " + day + " von 24";
 
 function panel(status, reward = null) {
+  const description = reward
+    ? "🎁 **" + dateLabel(status.door) + " wurde geöffnet!**\n\nDeine zufällige Belohnung:\n**" + reward.reward_label + "**\n\n" + (status.door >= 24 ? "Der Adventskalender ist für dieses Jahr beendet. Frohe Weihnachten!" : "Das nächste Türchen kannst du morgen öffnen.")
+    : "🎅 **" + dateLabel(status.door) + "**\n\nHinter jedem Türchen wartet eine zufällige VEXORA-Belohnung. Jede Person erhält ihre eigene Ziehung. Du kannst nur das heutige Türchen einmal öffnen.";
   const embed = new EmbedBuilder()
     .setColor(0x9b59b6)
     .setTitle("🎄 VEXORA · Adventskalender")
-    .setDescription(reward
-      ? "🎁 **" + dateLabel(status.door) + " wurde geöffnet!**\n\nDeine zufällige Belohnung:\n**" + reward.reward_label + "**\n\n" + (status.door >= 24 ? "Der Adventskalender ist für dieses Jahr beendet. Frohe Weihnachten!" : "Das nächste Türchen kannst du morgen öffnen."))
-      : "🎅 **" + dateLabel(status.door) + "**\n\nHinter jedem Türchen wartet eine zufällige VEXORA-Belohnung. Jede Person erhält ihre eigene Ziehung. Du kannst nur das heutige Türchen einmal öffnen.")
+    .setDescription(description)
     .setFooter({ text: "VEXORA Adventskalender · " + status.year });
   const claimed = reward || status.claimed;
   const button = new ButtonBuilder()

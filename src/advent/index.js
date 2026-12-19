@@ -52,7 +52,7 @@ export async function handleAdventInteraction(interaction) {
         p_guild_id: interaction.guildId,
         p_user_id: interaction.user.id
       });
-      const status = { event_open: true, year: new Date().getFullYear(), door: reward.door, claimed: true };
+      const status = await getStatus(interaction.guildId, interaction.user.id);
       await interaction.editReply(panel(status, reward));
     } catch (error) {
       const status = await getStatus(interaction.guildId, interaction.user.id).catch(() => null);

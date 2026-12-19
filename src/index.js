@@ -15,6 +15,7 @@ import { callDutyRpc, getJobDefinition, formatDuration } from "./economy/duty.js
 import { handleSupportInteraction } from "./support.js";
 import { handleDispatchInteraction } from "./dispatch/board.js";
 import { handlePartnershipInteraction } from "./partnerships/index.js";
+import { handleAdventInteraction } from "./advent/index.js";
 
 const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID"];
 const missing = required.filter(key => !process.env[key]);
@@ -261,6 +262,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (await handleSupportInteraction(interaction, client)) return;
     if (await handleDispatchInteraction(interaction)) return;
     if (await handlePartnershipInteraction(interaction)) return;
+    if (await handleAdventInteraction(interaction)) return;
     if (interaction.isButton() && interaction.customId.startsWith("vexnotify:")) {
       const enabled = interaction.customId === "vexnotify:yes";
       if (!["vexnotify:yes", "vexnotify:no"].includes(interaction.customId)) return;
@@ -548,6 +550,7 @@ client.on(Events.InteractionCreate, async interaction => {
         "**Globale Moderation:** /bot warn",
         "**Personal:** /promote, /demote, /einstellen (inkl. Polizei-, Feuerwehr- und Rettungsdienstleitstelle), /feuern",
         "**Fraktionen & Funk:** /fraktion, /funk, /leitstelle-info kanal",
+        "**Saisonales:** /adventskalender – tägliche Zufallsbelohnung im Dezember",
         "**Partnerschaften:** /partnerschaft neu, /partnerschaft anzeigen",
         "**Status:** /vexora-status"
       ].join("\n"))], flags: MessageFlags.Ephemeral });

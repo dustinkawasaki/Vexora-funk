@@ -166,5 +166,18 @@ begin
   'reward_amount',v_amount,'reward_hours',v_hours,'reward_label',v_label);
 end; $$;
 
-revoke all on function public.vexora_claim_christmas_gift(text,text),public.vexora_advent_open(text,text) from public,anon,authenticated;
+
+create or replace function public.vexora_christmas_gift_status(p_user_id text)
+returns jsonb language plpgsql security definer set search_path = '' as $
+declare v_guild text; v_claimed_at timestamptz;
+begin
+ if p_user_id !~ '^[0-9]{17,20}
+grant execute on function public.vexora_claim_christmas_gift(text,text),public.vexora_advent_open(text,text),public.vexora_christmas_gift_status(text) to service_role;
+ then raise exception 'Ungültige Benutzer-ID'; end if;
+ select claimed_guild_id,claimed_at into v_guild,v_claimed_at from public.vexora_global_gift_claims
+  where event_key='christmas_2026' and user_id=p_user_id;
+ return pg_catalog.jsonb_build_object('already_claimed',v_guild is not null,'claimed_guild_id',v_guild,'claimed_at',v_claimed_at);
+end; $;
+
+revoke all on function public.vexora_claim_christmas_gift(text,text),public.vexora_advent_open(text,text),public.vexora_christmas_gift_status(text) from public,anon,authenticated;
 grant execute on function public.vexora_claim_christmas_gift(text,text),public.vexora_advent_open(text,text) to service_role;

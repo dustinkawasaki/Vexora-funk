@@ -294,7 +294,7 @@ async function handleAiGlobalIntent(i,env,ctx,uid,question){
  if(!globalIntent)return null;
  if(!i.guild_id)return reply("Globale Nachrichten müssen über /ai Frage auf einem VEXORA-Server vorbereitet werden.");
  if(!dev(uid,env))return reply("🔒 Globale Nachrichten sind ausschließlich dem festgelegten VEXORA-Bot-Developer vorbehalten.");
- if(/serverinhaber|serverbesitzer|owner/i.test(q)&&/(?:dm|direktnachricht|privat)/i.test(q))return reply("Serverinhaber können nicht ungefragt gesammelt angeschrieben werden. Die globale DM-Funktion erreicht nur Personen, die VEXORA-Update-DMs ausdrücklich aktiviert haben. Eine einzelne Person kannst du gezielt per /ai Frage anschreiben.");
+ if(/serverinhaber|serverbesitzer|owner/i.test(q)&&/(?:dm|direktnachricht|privat)/i.test(q))return reply("Serverinhaber können nicht ungefragt gesammelt angeschrieben werden. Die globale DM-Funktion erreicht nur Personen, die dem Empfang globaler Nachrichten ausdrücklich zugestimmt haben. Eine einzelne Person kannst du gezielt per /ai Frage anschreiben.");
  const hasDm=/(?:\bdm\b|direktnachricht|private nachricht|privat anschreiben)/i.test(q);
  const hasAnnouncement=/(?:ankündigung|ankuendigung|ankündigen|ankuendigen|veröffentlichen|veroeffentlichen|posten|in den servern schreiben)/i.test(q);
  if(!hasDm&&!hasAnnouncement)return reply("Soll VEXORA eine globale DM an freiwillig angemeldete Empfänger senden oder eine Ankündigung in den eingerichteten Kanälen aller Server veröffentlichen? Schreibe z. B. „Sende eine globale DM: Unser Update ist da.“");

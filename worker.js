@@ -910,7 +910,7 @@ function adventMessage(status){
  return {
   content:open?"":description,
   embeds:open?[{title:"🎄 VEXORA · Adventskalender",description,color:0x9b59b6,footer:{text:"VEXORA Adventskalender · "+year}}]:[],
-  components:open?(door===19&&!claimed?[{type:1,components:[{type:2,style:3,label:"🎁 Alle 19 Türchen abholen",custom_id:"vexadvent:catchup"}]}]:[{type:1,components:[{type:2,style:claimed?2:3,label:claimed?(door>=24?"Adventskalender beendet":"Nächstes Türchen morgen"):"🎁 Türchen öffnen",custom_id:"vexadvent:open",disabled:claimed}]}]):[],
+  components:open?(door===19?[{type:1,components:[{type:2,style:3,label:"🎁 Alle 19 Türchen abholen",custom_id:"vexadvent:catchup"}]}]:[{type:1,components:[{type:2,style:claimed?2:3,label:claimed?(door>=24?"Adventskalender beendet":"Nächstes Türchen morgen"):"🎁 Türchen öffnen",custom_id:"vexadvent:open",disabled:claimed}]}]):[],
   flags:64,
   allowed_mentions:{parse:[]}
  };

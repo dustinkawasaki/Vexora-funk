@@ -674,20 +674,22 @@ async function pollAuditLogNotifications(env){
 }
 async function sendMemberChangeNotice(env,gid,settings,guild,member,kind){
  const configured=kind==="welcome"?settings.welcomeChannel:settings.goodbyeChannel;
- const candidates=[configured,guild.system_channel_id,settings.welcomeChannel,settings.goodbyeChannel];
- let channels=[];
- try{channels=await discordApi(env,"/guilds/"+gid+"/channels")}catch{}
- for(const channel of Array.isArray(channels)?channels:[])if(channel?.type===0)candidates.push(channel.id);
- const channelIds=[...new Set(candidates.filter(validSnowflake))];
+ const channelIds=[...new Set([configured,guild.system_channel_id].filter(validSnowflake))];
  const username=String(member?.username||member?.global_name||"Ein Mitglied").replace(/[\\r\\n@]/g," ").slice(0,60);
+ const safeGuildName=String(guild.name||"unserem Server").replace(/[\\r\\n@]/g," ").slice(0,80);
+ const mention="<@"+member.id+">";
  const content=kind==="welcome"
-  ?"👋 **Willkommen auf "+String(guild.name||"unserem Server").replace(/[\\r\\n@]/g," ").slice(0,80)+"!**\nSchön, dass du da bist, <@"+member.id+">! Wir wünschen dir viel Spaß bei uns.\n\n-# VEXORA Bot · automatische Begrüßung"
-  :"👋 **Auf Wiedersehen!**\n**"+username+"** hat den Server verlassen. Wir wünschen alles Gute!\n\n-# VEXORA Bot · automatische Abschiedsnachricht";
+  ?"👋 **Willkommen auf "+safeGuildName+"!**\\nSchön, dass du da bist, "+mention+"! Wir wünschen dir viel Spaß bei uns.\\n\\n-# VEXORA Bot · automatische Begrüßung"
+  :"👋 **Auf Wiedersehen!**\\n"+mention+" (**"+username+"**) hat den Server verlassen. Wir wünschen alles Gute!\\n\\n-# VEXORA Bot · automatische Abschiedsnachricht";
  for(const channelId of channelIds){
-  try{await discordApi(env,"/channels/"+channelId+"/messages","POST",{content,allowed_mentions:{parse:[]}});return true}
-  catch(e){if(![403,404].some(code=>String(e?.message||"").includes(String(code))))console.log(JSON.stringify({event:"member_notice_channel_failed",guild_id:gid,channel_id:channelId,message:String(e?.message||e).slice(0,100)}))}
+  try{
+   await discordApi(env,"/channels/"+channelId+"/messages","POST",{content,allowed_mentions:{parse:[],users:[member.id]}});
+   return true;
+  }catch(e){
+   console.log(JSON.stringify({event:"member_notice_channel_failed",guild_id:gid,channel_id:channelId,kind,message:String(e?.message||e).slice(0,120)}));
+  }
  }
- console.log(JSON.stringify({event:"member_notice_no_channel",guild_id:gid,kind}));
+ console.log(JSON.stringify({event:"member_notice_no_channel",guild_id:gid,kind,configured_channel:configured||null}));
  return false;
 }
 async function pollMemberChangeNotifications(env){

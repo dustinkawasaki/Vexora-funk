@@ -40,7 +40,7 @@ export function attachMessageScanner(client) {
 
     try {
       const env = await getGuildEnv(message.guildId);
-      if (env.VEXORA_FILTER_ENABLED !== "true") return;
+      if (env.VEXORA_FILTER_ENABLED !== "true" || env.VEXORA_FILTER_CONSENT !== "true") return;
       const reviewChannelId = env.FILTER_REVIEW_CHANNEL_ID || env.LOG_CHANNEL_ID;
       if (!reviewChannelId) return;
 

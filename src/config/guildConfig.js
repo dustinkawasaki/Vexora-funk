@@ -13,14 +13,14 @@ export async function getGuildSettings(guildId) {
   try {
     const url = new URL("/rest/v1/vexora_guild_settings", base);
     url.searchParams.set("guild_id", `eq.${guildId}`);
-    url.searchParams.set("select", "settings");
+    url.searchParams.set("select", "settings,updated_by");
     const response = await fetch(url, {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
     });
     if (!response.ok) throw new Error(`Supabase HTTP ${response.status}`);
     const rows = await response.json();
     const settings = rows[0]?.settings && typeof rows[0].settings === "object" ? rows[0].settings : {};
-    cache.set(guildId, { settings, expiresAt: Date.now() + CACHE_MS });
+    cache.set(guildId, { settings, updatedBy: rows[0]?.updated_by || null, expiresAt: Date.now() + CACHE_MS });
     return settings;
   } catch (error) {
     console.error("VEXORA: Server-Einstellungen konnten nicht geladen werden:", error.message);
@@ -31,6 +31,17 @@ export async function getGuildSettings(guildId) {
 
 export async function getGuildEnv(guildId) {
   const settings = await getGuildSettings(guildId);
+  const updatedBy = cache.get(guildId)?.updatedBy;
+  let filterConsent = false;
+  if (updatedBy && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const consentUrl = new URL("/rest/v1/vexora_dashboard_consents", process.env.SUPABASE_URL);
+      consentUrl.searchParams.set("user_id", `eq.${updatedBy}`);
+      consentUrl.searchParams.set("select", "insult_filter_enabled");
+      const consentResponse = await fetch(consentUrl, { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } });
+      if (consentResponse.ok) { const rows = await consentResponse.json(); filterConsent = rows[0]?.insult_filter_enabled === true; }
+    } catch (error) { console.error("VEXORA: Filter-Zustimmung konnte nicht geprüft werden:", error.message); }
+  }
   return {
     ...process.env,
     LOG_CHANNEL_ID: settings.logChannel || process.env.LOG_CHANNEL_ID || "",
@@ -42,6 +53,7 @@ export async function getGuildEnv(guildId) {
     VEXORA_DISPATCHER_ROLE_IDS: [settings.dispatcherRole, settings.policeDispatcherJobRoleId, settings.fireDispatcherJobRoleId, settings.emsDispatcherJobRoleId].filter(Boolean).join(",") || process.env.VEXORA_DISPATCHER_ROLE_IDS || "",
     VEXORA_LOGS_ENABLED: settings.logsEnabled === false ? "false" : "true",
     VEXORA_FILTER_ENABLED: settings.filterEnabled === true ? "true" : "false",
+    VEXORA_FILTER_CONSENT: filterConsent ? "true" : "false",
     VEXORA_SPAM_ENABLED: settings.securityDefaultsVersion !== 1 || settings.spamEnabled !== false ? "true" : "false",
     VEXORA_RAID_ENABLED: settings.securityDefaultsVersion !== 1 || settings.raidEnabled !== false ? "true" : "false",
     VEXORA_NUKE_ENABLED: settings.securityDefaultsVersion !== 1 || settings.nukeEnabled !== false ? "true" : "false",

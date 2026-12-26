@@ -433,6 +433,7 @@ async function directMessageAiApi(req,env){
  let body;try{body=await req.json()}catch{return Response.json({error:"invalid_json"},{status:400})}
  const uid=String(body?.userId||""),question=String(body?.question||"").trim().slice(0,1500);
  if(!validSnowflake(uid)||!question)return Response.json({error:"invalid_request"},{status:400});
+ const consentUrl=new URL("/rest/v1/vexora_dashboard_consents",env.SUPABASE_URL);consentUrl.searchParams.set("select","ai_enabled");consentUrl.searchParams.set("user_id","eq."+uid);const consentRes=await fetch(consentUrl,{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}});if(!consentRes.ok)return Response.json({error:"consent_check_failed"},{status:503});const consentRows=await consentRes.json();if(consentRows[0]?.ai_enabled!==true)return Response.json({answer:"Die VEXORA-KI ist deaktiviert. Aktiviere sie im Dashboard unter Datenschutz/Zustimmung, wenn du sie nutzen möchtest."},{status:403});
  try{
   const me=await db(env,uid);
   if(me?.global_banned)return Response.json({error:"global_ban"},{status:403});
@@ -1208,8 +1209,8 @@ catch(e){console.log(JSON.stringify({event:"ai_moderation_failed",message:String
 async function oauthApi(req,env,kind){const s=await openSession(req,env);if(!s)return apiJson(req,{error:"not_authenticated"},401);if(kind==="me")return apiJson(req,{user:s.user,isVexoraOwner:dev(s.user.id,env)});const r=await fetch("https://discord.com/api/v10/users/@me/guilds",{headers:{Authorization:"Bearer "+s.access_token}});if(!r.ok){const detail=(await r.text()).slice(0,250);console.log(JSON.stringify({event:"oauth_guild_fetch_failed",status:r.status,detail}));return apiJson(req,{error:"discord_api_error",discord_status:r.status},502)}let gs;try{gs=await r.json()}catch{return apiJson(req,{error:"discord_invalid_guild_response"},502)}if(!Array.isArray(gs))return apiJson(req,{error:"discord_invalid_guild_response"},502);const guilds=gs.map(g=>{let p=0n;try{p=BigInt(g.permissions||"0")}catch{}const manageable=g.owner===true||(p&8n)!==0n||(p&32n)!==0n;return{id:g.id,name:g.name,icon:g.icon,owner:g.owner===true,manageable}});return apiJson(req,{guilds})}
 
 
-const DASHBOARD_TERMS_VERSION="2026-11-30-v1";
-const DASHBOARD_PRIVACY_VERSION="2026-11-30-v1";
+const DASHBOARD_TERMS_VERSION="2026-12-26-v2";
+const DASHBOARD_PRIVACY_VERSION="2026-12-26-v2";
 async function dashboardConsentApi(req,env){
  const session=await openSession(req,env);
  if(!session)return apiJson(req,{error:"not_authenticated"},401);
@@ -1219,21 +1220,21 @@ async function dashboardConsentApi(req,env){
  const base=new URL("/rest/v1/vexora_dashboard_consents",env.SUPABASE_URL);
  const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  if(req.method==="GET"){
-  base.searchParams.set("select","user_id,terms_version,privacy_version,accepted_at");
+  base.searchParams.set("select","user_id,terms_version,privacy_version,accepted_at,ai_enabled,insult_filter_enabled");
   base.searchParams.set("user_id","eq."+userId);
   const r=await fetch(base,{headers});
   if(!r.ok)return apiJson(req,{error:"consent_lookup_failed"},502);
   const rows=await r.json(),row=rows[0]||null;
   const accepted=!!row&&row.terms_version===DASHBOARD_TERMS_VERSION&&row.privacy_version===DASHBOARD_PRIVACY_VERSION;
-  return apiJson(req,{accepted,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION,acceptedAt:accepted?row.accepted_at:null});
+  return apiJson(req,{accepted,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION,acceptedAt:accepted?row.accepted_at:null,aiEnabled:accepted&&row.ai_enabled===true,insultFilterEnabled:accepted&&row.insult_filter_enabled===true});
  }
  if(req.method==="POST"){
   let body;try{body=await req.json()}catch{return apiJson(req,{error:"invalid_json"},400)}
   if(body?.accept!==true||body?.termsVersion!==DASHBOARD_TERMS_VERSION||body?.privacyVersion!==DASHBOARD_PRIVACY_VERSION)
    return apiJson(req,{error:"invalid_consent_versions"},400);
-  const r=await fetch(base,{method:"POST",headers:{...headers,Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({user_id:userId,terms_version:DASHBOARD_TERMS_VERSION,privacy_version:DASHBOARD_PRIVACY_VERSION,accepted_at:new Date().toISOString(),updated_at:new Date().toISOString()})});
+  const r=await fetch(base,{method:"POST",headers:{...headers,Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({user_id:userId,terms_version:DASHBOARD_TERMS_VERSION,privacy_version:DASHBOARD_PRIVACY_VERSION,ai_enabled:body.aiEnabled===true,insult_filter_enabled:body.insultFilterEnabled===true,accepted_at:new Date().toISOString(),updated_at:new Date().toISOString()})});
   if(!r.ok){const detail=(await r.text()).slice(0,200);console.log(JSON.stringify({event:"dashboard_consent_save_failed",status:r.status,detail}));return apiJson(req,{error:"consent_save_failed"},502)}
-  return apiJson(req,{ok:true,accepted:true,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION});
+  return apiJson(req,{ok:true,accepted:true,aiEnabled:body.aiEnabled===true,insultFilterEnabled:body.insultFilterEnabled===true,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION});
  }
  return apiJson(req,{error:"method_not_allowed"},405);
 }

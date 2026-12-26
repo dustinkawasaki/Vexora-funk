@@ -10,6 +10,7 @@ import { handleModerationButton } from "./moderation/actions.js";
 import { attachLogging } from "./events/logging.js";
 import { getGuildEnv, getGuildSettings, saveGuildSettings } from "./config/guildConfig.js";
 import { attachActivityGuard } from "./moderation/activityGuard.js";
+import { attachFakeAccountGuard } from "./moderation/fakeAccountGuard.js";
 import { attachGlobalWarningAlerts, createGlobalWarning, isGlobalBotModerator } from "./moderation/globalWarnings.js";
 import { callDutyRpc, getJobDefinition, formatDuration } from "./economy/duty.js";
 import { handleSupportInteraction } from "./support.js";
@@ -205,6 +206,7 @@ attachPlayerMessageXp(client);
 attachMessageScanner(client);
 attachLogging(client);
 attachActivityGuard(client);
+attachFakeAccountGuard(client);
 attachGlobalWarningAlerts(client);
 
 const factionEnv = { police: "POLICE_ROLE_ID", ems: "EMS_ROLE_ID", fire: "FIRE_ROLE_ID", trucker: "TRUCKER_ROLE_ID" };

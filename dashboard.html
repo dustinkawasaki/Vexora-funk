@@ -81,6 +81,7 @@ main{padding-top:clamp(28px,4vw,54px)}
 .release-card h4{margin:0 0 6px;font-size:16px}.release-card p{white-space:pre-wrap;overflow-wrap:anywhere}.release-meta{font-size:12px;color:#9eacc0;margin-bottom:8px}
 @media(max-width:520px){.switchrow{align-items:flex-start;flex-direction:column}}
 /* Versioned legal-consent gate */
+.feature-consents{display:grid;gap:11px;margin:17px 0}.feature-consent{border:1px solid rgba(169,79,255,.28);background:rgba(106,34,157,.09);border-radius:13px;padding:13px}.feature-consent label{display:flex;align-items:flex-start;gap:11px;cursor:pointer}.feature-consent input{accent-color:#b44cff;width:19px;height:19px;flex:0 0 19px;margin:2px 0 0}.feature-consent b,.feature-consent small{display:block}.feature-consent b{color:#f4eaff;font-size:13px}.feature-consent small{color:#b6a5ca;line-height:1.5;font-size:11px;margin-top:4px}
 #consentGate{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,8,18,.88);backdrop-filter:blur(14px);overflow:auto}
 #consentGate[hidden],#policyModal[hidden],#infoDetailModal[hidden]{display:none!important}
 .consent-card,.policy-card{width:min(100%,620px);max-height:min(88vh,820px);overflow:auto;background:#101a2b;color:#f4f7ff;border:1px solid rgba(148,163,184,.28);border-radius:22px;padding:clamp(20px,4vw,32px);box-shadow:0 24px 90px rgba(0,0,0,.5)}
@@ -138,6 +139,11 @@ main{max-width:1500px;padding:36px clamp(22px,3vw,48px) 55px}
    <button class="consent-link" type="button" id="openPrivacy">🔐 Datenschutzrichtlinien <span>Datenschutzhinweise öffnen</span></button>
   </div>
   <p id="consentLoginHint" class="consent-muted">Du kannst zuerst ohne Discord-Konto zustimmen. Wenn du dich später verbindest, wird die Zustimmung automatisch deinem Discord-Konto zugeordnet.</p>
+  <div class="feature-consents">
+   <div class="feature-consent"><label><input id="consentAi" type="checkbox"><span><b>KI-Funktionen aktivieren</b><small>Ich möchte die VEXORA-KI nutzen. Meine eingegebenen Fragen werden zur Beantwortung an Cloudflare Workers AI übermittelt. Die Nutzung wird zur Begrenzung meines Tageslimits gezählt.</small></span></label></div>
+   <div class="feature-consent"><label><input id="consentFilter" type="checkbox"><span><b>KI-Beleidigungsfilter aktivieren</b><small>Ich stimme zu, dass VEXORA Nachrichten und einen begrenzten Gesprächskontext zur Erkennung möglicher Beleidigungen durch KI prüfen darf. Treffer werden dem Serverteam zur manuellen Prüfung gemeldet; es gibt keine automatische Strafe.</small></span></label></div>
+   <p class="consent-muted">Beide Optionen sind freiwillig und standardmäßig ausgeschaltet. Du kannst sie später in den Dashboard-Einstellungen ändern. Ohne Zustimmung bleibt die jeweilige Funktion deaktiviert.</p>
+  </div>
   <div class="consent-actions">
    <button class="btn primary" type="button" id="acceptConsent">Ich bin damit einverstanden</button>
    <button class="btn" type="button" id="declineConsent">Ich bin nicht einverstanden</button>
@@ -260,8 +266,9 @@ if(fragmentSession){sessionStorage.setItem(SESSION_KEY,fragmentSession);history.
 async function apiFetch(path,options={}){const headers=new Headers(options.headers||{});const token=sessionStorage.getItem(SESSION_KEY);if(token)headers.set("Authorization","Bearer "+token);return fetch(API+path,{...options,headers,credentials:"include",cache:"no-store"});}
 async function responseData(response){const raw=await response.text();let data={};try{data=raw?JSON.parse(raw):{}}catch{data={error:raw.slice(0,180)||"Ungültige Serverantwort"};}return data;}
 let currentDashboardUser=null;
-const DASHBOARD_TERMS_VERSION="2026-11-30-v1";
-const DASHBOARD_PRIVACY_VERSION="2026-11-30-v1";
+const DASHBOARD_TERMS_VERSION="2026-12-26-v2";
+const DASHBOARD_PRIVACY_VERSION="2026-12-26-v2";
+function selectedFeatureConsents(){return {aiEnabled:document.getElementById("consentAi")?.checked===true,insultFilterEnabled:document.getElementById("consentFilter")?.checked===true};}
 function lockDashboard(){document.getElementById("consentGate").hidden=false;document.body.style.overflow="hidden";document.querySelector("header").inert=true;document.querySelector(".layout").inert=true;}
 function unlockDashboard(){document.getElementById("consentGate").hidden=true;document.body.style.overflow="";document.querySelector("header").inert=false;document.querySelector(".layout").inert=false;}
 const policyTexts={
@@ -272,6 +279,7 @@ const policyTexts={
  <h3>4. Schutz des VEXORA-Betreiberkontos</h3><p>VEXORA kann das festgelegte Betreiberkonto in unterstützten Sicherheitsabläufen besonders behandeln und entsprechende Ereignisse melden. Ein technischer Schutz kann einen Kick durch Serveradministratoren nicht in jedem Fall verhindern. Der Bot kann nach Erkennung eines solchen Ereignisses eine Bestätigungsnachricht senden und – nach Bestätigung, sofern technisch möglich – den Server verlassen.</p>
  <h3>5. Verfügbarkeit und Fehler</h3><p>Der Dienst kann durch Wartung, technische Fehler oder Änderungen externer Plattformen zeitweise eingeschränkt sein. Eine lückenlose Erkennung oder Verfügbarkeit wird nicht zugesichert.</p>
  <h3>6. Missbrauch</h3><p>Bei Missbrauch können VEXORA-Funktionen oder globale Bot-Rollen eingeschränkt werden. Maßnahmen sollen angemessen und nachvollziehbar sein.</p>
+ <h3>7. KI-Funktionen und Moderation</h3><p>KI-Funktionen sind optional und werden nur aktiviert, wenn die dafür vorgesehene Zustimmung erteilt wurde. Die KI kann Fehler machen und ersetzt keine menschliche Entscheidung. Der Beleidigungsfilter erstellt nur Hinweise für das Serverteam. Er verhängt nicht selbstständig Strafen. Serverbetreiber müssen Mitglieder transparent über aktivierte Moderationsfunktionen informieren und eigenständig prüfen, welche Rechtsgrundlage für die Verarbeitung im jeweiligen Server besteht. Die Zustimmung eines Serveradministrators ist keine Einwilligung im Namen aller Servermitglieder.</p>
  <h3>7. Kontakt und Anbieterangaben</h3><p>Die gesetzlich erforderlichen Angaben zur verantwortlichen Stelle und Kontaktmöglichkeit müssen vor öffentlicher Nutzung ergänzt werden. Projektname und Discord-Nutzername ersetzen solche Angaben nicht automatisch.</p>
  <p><b>Hinweis:</b> Diese Fassung ist ein Projektentwurf und keine Rechtsberatung. Sie garantiert keine rechtliche Absicherung.</p>`,
  privacy:`<p><b>VEXORA – Datenschutzhinweise</b><br>Version 2026-11-30-v1 · Entwurf zur Information</p>
@@ -279,23 +287,25 @@ const policyTexts={
  <h3>2. Datenkategorien</h3><p>Je nach genutzter Funktion können Discord-Nutzer-IDs, Benutzernamen, Server-IDs, Kanal- und Rollen-IDs, Rolleninformationen, Bot-Befehle und Interaktionen, Dienst- und Berufsprofile, Dienstnummern, virtuelle Kontostände, Serverkonfigurationen sowie technische Sitzungsinformationen verarbeitet werden.</p>
  <h3>3. Sicherheitsmeldungen</h3><p>Wenn Sicherheitsmeldungen aktiviert sind, kann VEXORA ausgewählte Discord-Audit-Log-Ereignisse prüfen, etwa Änderungen an Kanälen, Rollen, Berechtigungen und Mitgliedsaktionen. Dabei können ausführende und betroffene IDs, Zeitpunkte und von Discord bereitgestellte Begründungen in einer privaten Meldung erscheinen. Eine Meldung ist keine automatische Feststellung eines Fehlverhaltens.</p>
  <h3>4. Zwecke</h3><p>Die Verarbeitung dient der Bereitstellung der Botfunktionen, Server- und Personalverwaltung, Dashboard-Anmeldung, Konfiguration, Sicherheit und Fehleranalyse.</p>
+ <h3>5. KI-Verarbeitung und Moderationsfilter</h3><p>Wenn die optionale VEXORA-KI aktiviert und genutzt wird, werden die eingegebenen Fragen zur Erstellung einer Antwort an Cloudflare Workers AI übermittelt. Zur Durchsetzung des persönlichen Tageslimits wird die Discord-Nutzer-ID mit den Nutzungszählern verarbeitet. Wenn der optionale Beleidigungsfilter aktiviert ist, werden neue Textnachrichten sowie bis zu sechs vorherige Nachrichten aus demselben Kanal als begrenzter Kontext an die Moderationsfunktion übermittelt. Cloudflare Workers AI bewertet, ob eine Nachricht möglicherweise gezielte Beleidigung, Belästigung, Hassrede oder eine Drohung enthält. Bei einem Treffer kann der Inhalt in den vom Server festgelegten Prüfkanal kopiert werden, damit Moderatoren ihn manuell prüfen können. Die KI-Entscheidung ist fehleranfällig; es erfolgt keine automatische Sanktion. Serverbetreiber müssen die betroffenen Mitglieder über den Einsatz informieren und eine passende Rechtsgrundlage, Transparenz und Speicherfristen sicherstellen. Die optionale Zustimmung des Dashboard-Administrators ersetzt keine erforderliche Rechtsgrundlage für die Verarbeitung von Nachrichten anderer Mitglieder.</p>
+ <h3>6. Freiwillige Einwilligungen und Widerruf</h3><p>Die KI-Funktionen und der KI-Beleidigungsfilter sind getrennte, freiwillige Optionen und standardmäßig deaktiviert. Eine Ablehnung hat keine Auswirkung auf andere Bot-Grundfunktionen. Die Zustimmung kann im Dashboard widerrufen werden; danach wird die jeweilige Funktion deaktiviert. Eine bereits erfolgte Verarbeitung vor dem Widerruf bleibt davon unberührt.</p>
  <h3>5. Eingesetzte Dienste</h3><p>Die technische Architektur nutzt Discord für Bot- und OAuth-Funktionen, Cloudflare für den Worker-Betrieb, Supabase für Anwendungsdaten und GitHub Pages für die Dashboard-Webseite. Die konkreten Verarbeitungsorte, Vertragsgrundlagen und Drittlandübermittlungen müssen vor Veröffentlichung geprüft werden.</p>
- <h3>6. Rechtsgrundlagen und Speicherdauer</h3><p>Die passende Rechtsgrundlage nach Art. 6 DSGVO ist je Verarbeitungsvorgang festzulegen. Daten dürfen nur so lange gespeichert werden, wie sie für den jeweiligen Zweck erforderlich sind oder gesetzliche Pflichten bestehen. Konkrete Löschfristen müssen vor Veröffentlichung festgelegt werden.</p>
- <h3>7. Rechte</h3><p>Betroffene Personen können im gesetzlichen Rahmen Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch verlangen sowie eine Einwilligung widerrufen. Außerdem besteht das Recht auf Beschwerde bei einer Datenschutzaufsichtsbehörde.</p>
- <h3>8. Sicherheit und Minderjährige</h3><p>Es sollen angemessene Schutzmaßnahmen eingesetzt und nur erforderliche Daten verarbeitet werden. Nutzer sollen keine Passwörter, privaten Adressen oder sensiblen persönlichen Angaben in Bot-Befehle eingeben.</p>
- <h3>9. Änderungen</h3><p>Bei Änderungen der Datenverarbeitung wird diese Erklärung aktualisiert. Kontakt: [Kontaktmöglichkeit ergänzen].</p>
+ <h3>7. Rechtsgrundlagen und Speicherdauer</h3><p>Die passende Rechtsgrundlage nach Art. 6 DSGVO ist je Verarbeitungsvorgang festzulegen. Daten dürfen nur so lange gespeichert werden, wie sie für den jeweiligen Zweck erforderlich sind oder gesetzliche Pflichten bestehen. Konkrete Löschfristen müssen vor Veröffentlichung festgelegt werden.</p>
+ <h3>8. Rechte</h3><p>Betroffene Personen können im gesetzlichen Rahmen Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch verlangen sowie eine Einwilligung widerrufen. Außerdem besteht das Recht auf Beschwerde bei einer Datenschutzaufsichtsbehörde.</p>
+ <h3>9. Sicherheit und Minderjährige</h3><p>Es sollen angemessene Schutzmaßnahmen eingesetzt und nur erforderliche Daten verarbeitet werden. Nutzer sollen keine Passwörter, privaten Adressen oder sensiblen persönlichen Angaben in Bot-Befehle eingeben.</p>
+ <h3>10. Änderungen</h3><p>Bei Änderungen der Datenverarbeitung wird diese Erklärung aktualisiert. Kontakt: [Kontaktmöglichkeit ergänzen].</p>
  <p><b>Hinweis:</b> Diese Fassung ist ein technischer Entwurf. Sie muss mit den tatsächlichen Datenflüssen, Löschfristen, Verantwortlichenangaben und Verträgen abgeglichen werden. Sie ist keine Rechtsberatung.</p>`
 };
 function showPolicy(which){document.getElementById("policyTitle").textContent=which==="terms"?"Nutzungsrichtlinien":"Datenschutzerklärung";document.getElementById("policyContent").innerHTML=policyTexts[which];document.getElementById("policyModal").hidden=false;}
 async function checkDashboardConsent(){
- const pending=localStorage.getItem(PENDING_CONSENT_KEY)==="accepted";
+ const pendingRaw=localStorage.getItem(PENDING_CONSENT_KEY);let pending=null;try{pending=pendingRaw?JSON.parse(pendingRaw):null}catch{}if(pendingRaw==="accepted")pending={accepted:true,aiEnabled:false,insultFilterEnabled:false};
  if(!currentDashboardUser){
-  const accepted=pending;document.getElementById("acceptConsent").disabled=accepted;document.getElementById("consentLogin").style.display="inline-flex";
+  const accepted=pending?.accepted===true;document.getElementById("acceptConsent").disabled=accepted;document.getElementById("consentLogin").style.display="inline-flex";
   document.getElementById("consentLoginHint").textContent=accepted?"Deine Zustimmung ist auf diesem Gerät vorgemerkt. Nach der Discord-Verbindung wird sie deinem Konto zugeordnet.":"Du kannst die Nutzungsrichtlinien zuerst ohne Discord-Konto bestätigen.";
   if(accepted)unlockDashboard();else lockDashboard();return accepted;
  }
  if(pending){
-  const saved=await apiFetch("/api/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:true,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION})});
+  const saved=await apiFetch("/api/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:true,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION,aiEnabled:pending.aiEnabled===true,insultFilterEnabled:pending.insultFilterEnabled===true})});
   const data=await responseData(saved);if(!saved.ok||data.accepted!==true)throw new Error(data.error||"Vorgemerkte Zustimmung konnte nicht dem Konto zugeordnet werden.");
   localStorage.removeItem(PENDING_CONSENT_KEY);
  }
@@ -309,8 +319,8 @@ async function acceptDashboardConsent(){
  const btn=document.getElementById("acceptConsent"),hint=document.getElementById("consentLoginHint"),login=document.getElementById("consentLogin"),decline=document.getElementById("consentDeclineStatus");
  if(btn.dataset.busy==="1")return;decline.hidden=true;btn.dataset.busy="1";btn.disabled=true;btn.textContent="Zustimmung wird gespeichert …";
  try{
-  if(!currentDashboardUser){localStorage.setItem(PENDING_CONSENT_KEY,"accepted");hint.textContent="Zustimmung auf diesem Gerät vorgemerkt. Du kannst das Infocenter jetzt nutzen und Discord später verbinden.";unlockDashboard();await loadInfocenter();document.getElementById("connectionNotice").textContent="Nutzungsbedingungen bestätigt. Das Infocenter ist verfügbar; Discord kannst du später verbinden.";return;}
-  const r=await apiFetch("/api/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:true,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION})});
+  if(!currentDashboardUser){localStorage.setItem(PENDING_CONSENT_KEY,JSON.stringify({accepted:true,...selectedFeatureConsents()}));hint.textContent="Zustimmung auf diesem Gerät vorgemerkt. Du kannst das Infocenter jetzt nutzen und Discord später verbinden.";unlockDashboard();await loadInfocenter();document.getElementById("connectionNotice").textContent="Nutzungsbedingungen bestätigt. Das Infocenter ist verfügbar; Discord kannst du später verbinden.";return;}
+  const r=await apiFetch("/api/consent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({accept:true,termsVersion:DASHBOARD_TERMS_VERSION,privacyVersion:DASHBOARD_PRIVACY_VERSION,...selectedFeatureConsents()})});
   const data=await responseData(r);if(!r.ok||data.accepted!==true)throw new Error(data.error||("Speichern fehlgeschlagen (HTTP "+r.status+")."));
   localStorage.removeItem(PENDING_CONSENT_KEY);hint.textContent="Zustimmung gespeichert. Dashboard wird geladen …";unlockDashboard();await connectDiscord();
  }catch(e){hint.textContent="Das hat nicht geklappt: "+(e.message||"Unbekannter Fehler");btn.disabled=false;if(!currentDashboardUser)login.style.display="inline-flex";}
@@ -367,7 +377,7 @@ document.getElementById("closePolicy").addEventListener("click",()=>{document.ge
 document.getElementById("policyModal").addEventListener("click",e=>{if(e.target.id==="policyModal")document.getElementById("policyModal").hidden=true;});
 document.getElementById("acceptConsent").addEventListener("click",event=>{event.preventDefault();event.stopPropagation();acceptDashboardConsent();},{capture:true});
 document.getElementById("declineConsent").addEventListener("click",declineDashboardConsent);
-if(localStorage.getItem(PENDING_CONSENT_KEY)==="accepted")unlockDashboard();else lockDashboard();
+if((()=>{try{return JSON.parse(localStorage.getItem(PENDING_CONSENT_KEY)||"null")?.accepted===true}catch{return localStorage.getItem(PENDING_CONSENT_KEY)==="accepted"}})())unlockDashboard();else lockDashboard();
 
 document.getElementById("closeInfoDetail").addEventListener("click",()=>{document.getElementById("infoDetailModal").hidden=true;});
 document.getElementById("infoDetailModal").addEventListener("click",e=>{if(e.target.id==="infoDetailModal")document.getElementById("infoDetailModal").hidden=true;});

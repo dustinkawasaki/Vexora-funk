@@ -16,7 +16,7 @@ function actionRow(channelId, messageId, userId, reportId) {
   );
 }
 
-async function classifyMessage(content, guildId) {
+async function classifyMessage(content, guildId, context = "") {
   const token = process.env.DISCORD_TOKEN;
   if (!token) throw new Error("DISCORD_TOKEN fehlt.");
   const response = await fetch(AI_ENDPOINT, {
@@ -25,7 +25,7 @@ async function classifyMessage(content, guildId) {
       Authorization: `Bot ${token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ content: content.slice(0, 1200), guild_id: guildId }),
+    body: JSON.stringify({ content: content.slice(0, 1200), context: context.slice(0, 1800), guild_id: guildId }),
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error(`KI-Prüfung HTTP ${response.status}`);
@@ -55,7 +55,9 @@ export function attachMessageScanner(client) {
         }
       }
 
-      const verdict = await classifyMessage(message.content, message.guildId);
+      const recent = await message.channel.messages.fetch({ limit: 6, before: message.id }).catch(() => null);
+      const context = recent ? [...recent.values()].reverse().map(item => `${item.author?.username || "Mitglied"}: ${String(item.content || "").slice(0, 250)}`).join("\n") : "";
+      const verdict = await classifyMessage(message.content, message.guildId, context);
       if (!verdict.unsafe) return;
 
       const logChannel = await message.guild.channels.fetch(reviewChannelId).catch(() => null);

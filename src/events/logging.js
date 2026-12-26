@@ -45,7 +45,7 @@ export function attachLogging(client) {
     const env = await getGuildEnv(member.guild.id);
     if (env.VEXORA_WELCOME_ENABLED === "true" && env.GOODBYE_CHANNEL_ID) {
       const channel = await member.guild.channels.fetch(env.GOODBYE_CHANNEL_ID).catch(() => null);
-      if (channel?.isTextBased()) await channel.send({ content: `<@${member.id}> hat den Server verlassen.`, allowedMentions: { parse: [] } }).catch(() => null);
+      if (channel?.isTextBased()) await channel.send({ content: `<@${member.id}> hat den Server verlassen.`, allowedMentions: { users: [member.id] } }).catch(() => null);
     }
     await sendLog(member.guild, "Mitglied hat verlassen", `${member.user?.tag ?? "Unbekannt"} · ID: ${member.id}`, 0xf59e0b);
     const kickLogs = await member.guild.fetchAuditLogs({ type: AuditLogEvent.MemberKick, limit: 3 }).catch(() => null);
